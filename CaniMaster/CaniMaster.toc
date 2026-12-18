@@ -3,6 +3,7 @@
 ## Notes: Full library of canimations (.cani t) with per-race categories, search, favorites and profile export.
 ## Notes-ruRU: Полная библиотека канимаций (.cani t) с категориями по расам, поиском, избранным и экспортом профиля.
 ## Author: sc3ryx
+## X-Credits: Original CaniMaker 2000 by rersi228, segments unlocked by Eringar
 ## Version: 2.0.0
 ## X-Category: Roleplay
 ## SavedVariables: CaniDB, CaniUserButtonsDB

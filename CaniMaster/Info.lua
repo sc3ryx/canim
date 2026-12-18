@@ -3,7 +3,7 @@ local ns = CaniMaster
 local GUIDE = table.concat({
     "|cffffd100CaniMaster v2.0|r",
     "",
-    "Полная переработка аддона |cff865bf2CaniMaker 2000|r. Спасибо прошлому разработчику за идею и первую базу канимаций, и спасибо игроку |cff88ccffEringar|r — именно он анлокнул анимационные сегменты, которые проигрываются командой |cff88ccff.cani t [id]|r.",
+    "Полная переработка аддона |cff865bf2CaniMaker 2000|r. Автор оригинальной версии — |cffffd100rersi228|r: идея и первая база канимаций. И спасибо игроку |cff88ccffEringar|r — именно он анлокнул анимационные сегменты, которые проигрываются командой |cff88ccff.cani t [id]|r.",
     "",
     "Доработал и переписал аддон: |cffffd100sc3ry|r — новый интерфейс, вкладки рас, подкатегории, поиск, избранное, скрытие нерабочих анимаций и экспорт профиля.",
     "",
@@ -45,7 +45,7 @@ function ns.CreateInfoFrame()
         return _G["CaniMasterInfoFrame"]
     end
 
-    local inf = CreateFrame("Frame", "CaniMasterInfoFrame", UIParent, "BasicFrameTemplateWithInset")
+    local inf = CreateFrame("Frame", "CaniMasterInfoFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     inf:SetSize(460, 420)
     inf:SetPoint("CENTER")
     inf:SetMovable(true)
@@ -57,11 +57,33 @@ function ns.CreateInfoFrame()
     inf:SetFrameStrata("FULLSCREEN_DIALOG")
     inf:SetToplevel(true)
     inf:Hide()
-    inf.TitleText:SetText("Что такое канимации?")
+    inf:SetBackdrop({
+        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
+    })
+    inf:SetBackdropColor(0.05, 0.055, 0.07, 0.97)
+    inf:SetBackdropBorderColor(0.62, 0.34, 0.30, 0.9)
+
+    local title = inf:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOP", 0, -10)
+    title:SetText("Что такое канимации?")
+    title:SetTextColor(0.95, 0.72, 0.68)
+
+    local accent = inf:CreateTexture(nil, "ARTWORK")
+    accent:SetHeight(2)
+    accent:SetPoint("TOPLEFT", 12, -30)
+    accent:SetPoint("TOPRIGHT", -12, -30)
+    accent:SetTexture("Interface\\Buttons\\WHITE8X8")
+    accent:SetVertexColor(0.62, 0.34, 0.30, 0.75)
+
+    local close = CreateFrame("Button", nil, inf, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 0, -2)
 
     local scroll = CreateFrame("ScrollFrame", "CaniMasterInfoScroll", inf, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 20, -32)
-    scroll:SetPoint("BOTTOMRIGHT", -30, 40)
+    scroll:SetPoint("TOPLEFT", 16, -40)
+    scroll:SetPoint("BOTTOMRIGHT", -24, 16)
 
     local child = CreateFrame("Frame", nil, scroll)
     child:SetWidth(396)
