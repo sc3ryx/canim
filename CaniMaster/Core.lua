@@ -53,8 +53,8 @@ function ns.ApplyRoundedBackdrop(f, bgAlpha)
     f:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
         tile = false,
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 26,
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
         insets = { left = 0, right = 0, top = 0, bottom = 0 },
     })
     f:SetBackdropColor(0.05, 0.045, 0.05, bgAlpha or 0.97)
