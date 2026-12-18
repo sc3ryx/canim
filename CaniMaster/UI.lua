@@ -9,7 +9,7 @@ local searchPattern = ""
 local raceTabs = {}
 local subcatButtons = {}
 
-local CHECK_FAV, ADD_FRAME, EDIT_FRAME, PROFILE_FRAME, INFO_FRAME
+local CHECK_FAV, ADD_FRAME, EDIT_FRAME, PROFILE_FRAME, INFO_FRAME, SCALE_FRAME
 
 local MAX_ROWS = 14
 local ROW_HEIGHT = 28
@@ -911,7 +911,7 @@ local function CreateAddFrame()
 end
 
 local function CreateProfileFrame()
-    local pf = MakeOrnateFrame("CaniMasterProfileFrame", 480, 430, "Профиль, импорт и настройки")
+    local pf = MakeOrnateFrame("CaniMasterProfileFrame", 480, 380, "Профиль, импорт и экспорт")
 
     local exportLabel = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     exportLabel:SetPoint("TOPLEFT", 16, -32)
@@ -1010,23 +1010,6 @@ local function CreateProfileFrame()
         end
     end)
 
-    local scaleSlider = CreateFrame("Slider", "CaniMasterScaleSlider", pf, "OptionsSliderTemplate")
-    scaleSlider:SetSize(420, 20)
-    scaleSlider:SetPoint("TOPLEFT", 16, -352)
-    scaleSlider:SetMinMaxValues(0.6, 1.5)
-    scaleSlider:SetValueStep(0.05)
-    scaleSlider:SetObeyStepOnDrag(true)
-    scaleSlider.Text:SetText("Масштаб окна")
-    scaleSlider.Text:SetTextColor(0.95, 0.72, 0.68)
-    scaleSlider.Low:SetText("60%")
-    scaleSlider.High:SetText("150%")
-    scaleSlider:SetScript("OnValueChanged", function(_, value)
-        ns.SetUIScale(value)
-    end)
-    pf:HookScript("OnShow", function()
-        scaleSlider:SetValue(ns.GetUIScale())
-    end)
-
     local btnClose = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
     btnClose:SetSize(90, 24)
     btnClose:SetPoint("BOTTOMRIGHT", -16, 16)
@@ -1034,6 +1017,49 @@ local function CreateProfileFrame()
     btnClose:SetScript("OnClick", function() pf:Hide() end)
 
     return pf
+end
+
+local function CreateScaleFrame()
+    local sf = MakeOrnateFrame("CaniMasterScaleFrame", 300, 150, "Масштаб окна")
+
+    local percent = sf:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    percent:SetPoint("TOP", 0, -40)
+    percent:SetText(math.floor(ns.GetUIScale() * 100 + 0.5) .. "%")
+
+    local slider = CreateFrame("Slider", "CaniMasterScaleSlider", sf, "OptionsSliderTemplate")
+    slider:SetSize(240, 20)
+    slider:SetPoint("TOPLEFT", 30, -62)
+    slider:SetMinMaxValues(0.6, 1.5)
+    slider:SetValueStep(0.05)
+    slider:SetObeyStepOnDrag(true)
+    slider.Text:SetText("")
+    slider.Low:SetText("60%")
+    slider.High:SetText("150%")
+    slider:SetScript("OnValueChanged", function(_, value)
+        local scale = ns.SetUIScale(value)
+        percent:SetText(math.floor(scale * 100 + 0.5) .. "%")
+    end)
+
+    local btnReset = CreateFrame("Button", nil, sf, "UIPanelButtonTemplate")
+    btnReset:SetSize(80, 22)
+    btnReset:SetPoint("BOTTOMLEFT", 20, 14)
+    btnReset:SetText("100%")
+    btnReset:SetScript("OnClick", function()
+        slider:SetValue(1)
+    end)
+
+    local btnDone = CreateFrame("Button", nil, sf, "UIPanelButtonTemplate")
+    btnDone:SetSize(80, 22)
+    btnDone:SetPoint("BOTTOMRIGHT", -20, 14)
+    btnDone:SetText("Готово")
+    btnDone:SetScript("OnClick", function() sf:Hide() end)
+
+    sf:HookScript("OnShow", function()
+        slider:SetValue(ns.GetUIScale())
+        percent:SetText(math.floor(ns.GetUIScale() * 100 + 0.5) .. "%")
+    end)
+
+    return sf
 end
 
 local function MakeIconButton(parent, size, texture, tooltipTitle, tooltipText, onClick)
@@ -1244,9 +1270,15 @@ local function CreateUI()
         "Добавить канимацию", "Нашли новую? Добавьте её в библиотеку.", function() ADD_FRAME:Open() end)
     btnAdd:SetPoint("BOTTOMRIGHT", -140, 20)
 
+    local btnScale = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Gear_01",
+        "Масштаб окна", "Уменьшить или увеличить окна аддона (60–150%).", function()
+            if SCALE_FRAME:IsShown() then SCALE_FRAME:Hide() else SCALE_FRAME:Show() end
+        end)
+    btnScale:SetPoint("RIGHT", btnAdd, "LEFT", -8, 0)
+
     local btnProfile = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Book_07",
         "Профиль", "Экспорт и импорт ваших названий и канимаций.", function() PROFILE_FRAME:Show() end)
-    btnProfile:SetPoint("RIGHT", btnAdd, "LEFT", -8, 0)
+    btnProfile:SetPoint("RIGHT", btnScale, "LEFT", -8, 0)
 
     local btnInfo = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Note_01",
         "Что такое канимации?", "Гайд: как искать новые канимации.", function() INFO_FRAME:Show() end)
@@ -1268,6 +1300,7 @@ local function CreateUI()
     EDIT_FRAME = CreateEditFrame()
     ADD_FRAME = CreateAddFrame()
     PROFILE_FRAME = CreateProfileFrame()
+    SCALE_FRAME = CreateScaleFrame()
     INFO_FRAME = ns.CreateInfoFrame()
 
     if not ns._raceChosen then
