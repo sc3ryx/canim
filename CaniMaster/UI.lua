@@ -129,23 +129,6 @@ local function BuildData()
             searchKey = ns.LowerRuCached(name) .. " " .. id .. " " .. (entry and entry.note and ns.LowerRuCached(entry.note) or ""),
         }
     end
-    for id in pairs(ns.StandDB) do
-        if not (ns.StandSkip and ns.StandSkip[id]) then
-            local name = ns.ResolveStandName(id)
-            local st = ns.StandDB[id]
-            allData[#allData + 1] = {
-                id = id,
-                entry = nil,
-                name = name,
-                custom = false,
-                fit = true,
-                stand = true,
-                eng = st.eng,
-                sortKey = name:lower(),
-                searchKey = ns.LowerRuCached(name) .. " " .. id .. " " .. ns.LowerRuCached(st.eng),
-            }
-        end
-    end
     table.sort(allData, function(a, b)
         if a.fit ~= b.fit then
             return a.fit
@@ -155,9 +138,6 @@ local function BuildData()
 end
 
 local function MatchSubcat(item)
-    if item.stand then
-        return selectedSubcat == "all" or selectedSubcat == "stand"
-    end
     if selectedSubcat == "all" then
         return true
     end
@@ -195,7 +175,7 @@ local function FilterData()
                 ok = false
             end
         end
-        if ok and selectedRace ~= "all" and not item.stand then
+        if ok and selectedRace ~= "all" then
             if not item.fit or ns.IsRaceHidden(selectedRace, item.id) then
                 ok = false
             end
@@ -208,9 +188,7 @@ end
 
 local function UpdateStatus()
     if not mainFrame then return end
-    if ns.currentStand then
-        mainFrame.statusText:SetText(("Сейчас: %s — %s"):format(ns.StandCommand(ns.currentStand), ns.ResolveStandName(ns.currentStand)))
-    elseif ns.currentId then
+    if ns.currentId then
         local entry = ns.AnimDB[ns.currentId]
         local name = ResolveDisplayName(ns.currentId, entry, "all")
         mainFrame.statusText:SetText(("Сейчас: .cani t %d — %s"):format(ns.currentId, name))
@@ -259,8 +237,7 @@ end
 local function MarkNormalRow(btn)
     local item = btn.item
     if not item then return end
-    local playing = (item.stand and ns.currentStand == item.id)
-        or (not item.stand and ns.currentId == item.id)
+    local playing = (ns.currentId == item.id)
     if playing then
         btn:GetNormalTexture():SetVertexColor(unpack(COLOR_ROW_SEL))
         btn.label:SetTextColor(unpack(COLOR_ACCENT_HI))
@@ -274,10 +251,6 @@ local function MarkNormalRow(btn)
     end
 end
 
-local function FavKey(item)
-    return item.stand and ("s" .. item.id) or item.id
-end
-
 local function ShowRowTooltip(btn)
     local item = btn.item
     if not item then return end
@@ -285,12 +258,6 @@ local function ShowRowTooltip(btn)
     GameTooltip:ClearLines()
     GameTooltip:AddLine(("%s"):format(item.name), 1, 0.84, 0.3)
     GameTooltip:AddLine(("ID: %d"):format(item.id), 1, 1, 1)
-    if item.stand then
-        GameTooltip:AddLine("Поза .mod standstate", 0.4, 0.9, 0.8)
-        if item.eng and item.eng ~= "" then
-            GameTooltip:AddLine(item.eng, 0.8, 0.8, 0.8)
-        end
-    end
     if item.entry and next(item.entry.raceNames) then
         local names = {}
         for key in pairs(item.entry.raceNames) do
@@ -306,7 +273,7 @@ local function ShowRowTooltip(btn)
     if not item.fit then
         GameTooltip:AddLine("Задокументирована для другой расы — на вашей может выглядеть иначе или не сработать.", 1, 0.6, 0.4)
     end
-    if selectedRace == "all" and not item.stand then
+    if selectedRace == "all" then
         local hiddenFor = {}
         for _, r in ipairs(ns.RACES) do
             if ns.IsRaceHidden(r.key, item.id) then
@@ -321,11 +288,7 @@ local function ShowRowTooltip(btn)
         GameTooltip:AddLine("Пользовательская канимация", 0.4, 0.9, 0.8)
     end
     GameTooltip:AddLine(" ")
-    if item.stand then
-        GameTooltip:AddLine(ns.StandCommand(item.id), 0.6, 0.8, 1)
-    else
-        GameTooltip:AddLine(".cani t " .. item.id, 0.6, 0.8, 1)
-    end
+    GameTooltip:AddLine(".cani t " .. item.id, 0.6, 0.8, 1)
     GameTooltip:AddLine("ЛКМ — включить/выключить", 0.55, 0.55, 0.55)
     GameTooltip:AddLine("ПКМ — меню", 0.55, 0.55, 0.55)
     GameTooltip:Show()
@@ -334,23 +297,6 @@ end
 local function ShowRowMenu(btn)
     local item = btn.item
     if not item then return end
-    if item.stand then
-        local isFav = ns.IsFavorite(FavKey(item))
-        EasyMenu({
-            { text = ns.StandCommand(item.id), isTitle = true, notCheckable = true },
-            { text = isFav and "|cffff6060Убрать из избранного|r" or "|cffffd100В избранное|r", notCheckable = true,
-              func = function()
-                  ns.ToggleFavorite(FavKey(item))
-                  RefreshList()
-              end },
-            { text = "Редактировать название", notCheckable = true,
-              func = function() EDIT_FRAME:Open(item.id, ns.ResolveStandName(item.id), true) end },
-            { text = "Скопировать команду", notCheckable = true,
-              func = function() ns.CopyStandCommand(item.id) end },
-            { text = "|cff888888Отмена|r", notCheckable = true, func = function() end },
-        }, mainFrame.contextMenu, "cursor", 0, 0, "MENU")
-        return
-    end
     local isFav = ns.IsFavorite(item.id)
     local menu = {
         { text = ".cani t " .. item.id, isTitle = true, notCheckable = true },
@@ -441,11 +387,7 @@ local function CreateRowButtons(f, scroll)
         btn:SetScript("OnClick", function(self, mouseButton)
             if not self.item then return end
             if mouseButton == "LeftButton" then
-                if self.item.stand then
-                    ns.PlayStand(self.item.id)
-                else
-                    ns.PlayAnim(self.item.id)
-                end
+                ns.PlayAnim(self.item.id)
             else
                 ShowRowMenu(self)
             end
@@ -527,12 +469,8 @@ local function UpdateList()
                     catId = userCat
                 end
             end
-            if item.stand then
-                btn.chip:SetVertexColor(0.40, 0.80, 0.90)
-            else
-                btn.chip:SetVertexColor(GetSubcatColor(catId))
-            end
-            btn.favMark:SetShown(ns.IsFavorite(FavKey(item)))
+            btn.chip:SetVertexColor(GetSubcatColor(catId))
+            btn.favMark:SetShown(ns.IsFavorite(item.id))
             FitLabel(btn.label, item.name, btn:GetWidth() - 26 - 84)
             btn.idLabel:SetText(item.id)
             MarkNormalRow(btn)
@@ -822,38 +760,26 @@ local function CreateEditFrame()
     btnSave:SetScript("OnClick", function()
         if not ef.animID then return end
         local text = ef.editBox:GetText():gsub("^%s+", ""):gsub("%s+$", "")
-        if ef.standMode then
-            CaniDB.StandOverrides = CaniDB.StandOverrides or {}
-            if text == "" or text == ef.originalDesc then
-                CaniDB.StandOverrides[ef.animID] = nil
-            else
-                CaniDB.StandOverrides[ef.animID] = text
+        local race = UIDropDownMenu_GetSelectedValue(raceDropdown) or "default"
+        CaniDB.AnimOverrides = CaniDB.AnimOverrides or {}
+        CaniDB.AnimOverrides[ef.animID] = CaniDB.AnimOverrides[ef.animID] or {}
+        if text == "" or text == ef.originalDesc then
+            CaniDB.AnimOverrides[ef.animID][race] = nil
+            if not next(CaniDB.AnimOverrides[ef.animID]) then
+                CaniDB.AnimOverrides[ef.animID] = nil
             end
         else
-            local race = UIDropDownMenu_GetSelectedValue(raceDropdown) or "default"
-            CaniDB.AnimOverrides = CaniDB.AnimOverrides or {}
-            CaniDB.AnimOverrides[ef.animID] = CaniDB.AnimOverrides[ef.animID] or {}
-            if text == "" or text == ef.originalDesc then
-                CaniDB.AnimOverrides[ef.animID][race] = nil
-                if not next(CaniDB.AnimOverrides[ef.animID]) then
-                    CaniDB.AnimOverrides[ef.animID] = nil
-                end
-            else
-                CaniDB.AnimOverrides[ef.animID][race] = text
-            end
+            CaniDB.AnimOverrides[ef.animID][race] = text
         end
         ns.InvalidateDataCache()
         ef:Hide()
         RefreshList()
     end)
 
-    function ef:Open(animID, originalDesc, standMode)
+    function ef:Open(animID, originalDesc)
         self.animID = animID
         self.originalDesc = originalDesc or ""
-        self.standMode = standMode or false
         self.idLabel:SetText(("ID: %d"):format(animID))
-        self.raceDropdown:SetShown(not self.standMode)
-        self.raceLabel:SetShown(not self.standMode)
         UIDropDownMenu_SetSelectedValue(raceDropdown, "default")
         UIDropDownMenu_SetText(raceDropdown, "Общее название")
         self.editBox:SetText(originalDesc or "")
