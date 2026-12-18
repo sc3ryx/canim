@@ -1,0 +1,899 @@
+local ns = CaniMaster
+
+local mainFrame
+local selectedRace = "all"
+local selectedSubcat = "all"
+local favoritesOnly = false
+local searchPattern = ""
+
+local raceTabs = {}
+local subcatButtons = {}
+
+local CHECK_FAV, ADD_FRAME, EDIT_FRAME, PROFILE_FRAME, INFO_FRAME
+
+local VISIBLE_ROWS = 13
+local ROW_HEIGHT = 28
+
+local COLOR_TEXT = { 0.94, 0.94, 0.96 }
+local COLOR_DIM = { 0.55, 0.55, 0.58 }
+local COLOR_GOLD = { 1, 0.84, 0.3 }
+local COLOR_ROW = { 0.10, 0.10, 0.13 }
+local COLOR_ROW_ALT = { 0.14, 0.14, 0.18 }
+local COLOR_ROW_SEL = { 0.34, 0.28, 0.12 }
+
+local allData = {}
+local filteredData = {}
+
+local function GetSubcatColor(catId)
+    local c = ns.SubcategoryById(catId)
+    if c then return unpack(c.color) end
+    return 0.7, 0.7, 0.7
+end
+
+local function ResolveDisplayName(id, entry, raceKey)
+    raceKey = raceKey or "all"
+    local override = CaniDB and CaniDB.AnimOverrides and CaniDB.AnimOverrides[id]
+    if override then
+        if raceKey ~= "all" and override[raceKey] then
+            return override[raceKey]
+        end
+        if override["default"] then
+            return override["default"]
+        end
+    end
+    local user = CaniUserButtonsDB and CaniUserButtonsDB[id]
+    if type(user) == "table" then
+        if raceKey ~= "all" and type(user[raceKey]) == "string" then
+            return user[raceKey]
+        end
+        if type(user["default"]) == "string" then
+            return user["default"]
+        end
+    end
+    if entry then
+        if raceKey ~= "all" and entry.raceNames[raceKey] then
+            return entry.raceNames[raceKey]
+        end
+        return entry.name
+    end
+    return "Канимация " .. id
+end
+
+ns.ResolveDisplayName = ResolveDisplayName
+
+local function BuildData()
+    table.wipe(allData)
+    local idSet = {}
+    for id in pairs(ns.AnimDB) do
+        idSet[id] = true
+    end
+    if type(CaniUserButtonsDB) == "table" then
+        for id, data in pairs(CaniUserButtonsDB) do
+            if type(data) == "table" then
+                idSet[tonumber(id) or -1] = true
+            end
+        end
+    end
+    local ids = {}
+    for id in pairs(idSet) do
+        if id > 0 then
+            ids[#ids + 1] = id
+        end
+    end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        local entry = ns.AnimDB[id]
+        local name = ResolveDisplayName(id, entry, selectedRace)
+        local custom = ns.IsCustom(id)
+        local raceBound = entry ~= nil and next(entry.raceNames) ~= nil
+        local fit = true
+        if selectedRace ~= "all" and raceBound and not entry.raceNames[selectedRace] then
+            fit = false
+        end
+        allData[#allData + 1] = {
+            id = id,
+            entry = entry,
+            name = name,
+            custom = custom,
+            fit = fit,
+            searchKey = ns.LowerRu(name) .. " " .. id,
+        }
+    end
+    table.sort(allData, function(a, b)
+        if a.fit ~= b.fit then
+            return a.fit
+        end
+        return a.name:lower() < b.name:lower()
+    end)
+end
+
+local function MatchSubcat(item)
+    if selectedSubcat == "all" then
+        return true
+    end
+    if selectedSubcat == "mine" then
+        return item.custom
+    end
+    local entry = item.entry
+    if not entry then
+        return false
+    end
+    local userCat = item.custom and CaniUserButtonsDB[item.id] and CaniUserButtonsDB[item.id]["__cat"]
+    if userCat == selectedSubcat then
+        return true
+    end
+    for _, c in ipairs(entry.cats) do
+        if c == selectedSubcat then
+            return true
+        end
+    end
+    return false
+end
+
+local function FilterData()
+    table.wipe(filteredData)
+    for _, item in ipairs(allData) do
+        local ok = MatchSubcat(item)
+        if ok and favoritesOnly and not ns.IsFavorite(item.id) then
+            ok = false
+        end
+        if ok and searchPattern ~= "" then
+            if not item.searchKey:find(searchPattern, 1, true) then
+                ok = false
+            end
+        end
+        if ok then
+            filteredData[#filteredData + 1] = item
+        end
+    end
+end
+
+local function UpdateStatus()
+    if not mainFrame then return end
+    if ns.currentId then
+        local entry = ns.AnimDB[ns.currentId]
+        local name = ResolveDisplayName(ns.currentId, entry, "all")
+        mainFrame.statusText:SetText(("Сейчас: .cani t %d — %s"):format(ns.currentId, name))
+    else
+        mainFrame.statusText:SetText(("Показано: %d из %d"):format(#filteredData, #allData))
+    end
+end
+
+ns.UpdateStatus = UpdateStatus
+
+local function RefreshList()
+    BuildData()
+    FilterData()
+    if mainFrame.UpdateList then
+        mainFrame.UpdateList()
+    end
+    UpdateStatus()
+end
+
+ns.RefreshUI = function()
+    if not mainFrame then return end
+    CHECK_FAV:SetChecked(favoritesOnly)
+    RefreshList()
+end
+
+local function MarkSelectedRow(btn)
+    btn:GetNormalTexture():SetVertexColor(unpack(COLOR_ROW_SEL))
+    btn.label:SetTextColor(unpack(COLOR_GOLD))
+end
+
+local function MarkNormalRow(btn)
+    local item = btn.item
+    if not item then return end
+    btn:GetNormalTexture():SetVertexColor(unpack(btn.zebra and COLOR_ROW or COLOR_ROW_ALT))
+    if item.fit then
+        btn.label:SetTextColor(unpack(COLOR_TEXT))
+    else
+        btn.label:SetTextColor(unpack(COLOR_DIM))
+    end
+end
+
+local function ShowRowTooltip(btn)
+    local item = btn.item
+    if not item then return end
+    GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+    GameTooltip:ClearLines()
+    GameTooltip:AddLine(("%s"):format(item.name), 1, 0.84, 0.3)
+    GameTooltip:AddLine(("ID: %d"):format(item.id), 1, 1, 1)
+    if item.entry and next(item.entry.raceNames) then
+        local names = {}
+        for key in pairs(item.entry.raceNames) do
+            local r = ns.RaceByKey(key)
+            names[#names + 1] = r and r.name or key
+        end
+        table.sort(names)
+        GameTooltip:AddLine("Расы: " .. table.concat(names, ", "), 0.7, 0.8, 1)
+    end
+    if item.entry and item.entry.note then
+        GameTooltip:AddLine(item.entry.note, 0.8, 0.8, 0.8)
+    end
+    if not item.fit then
+        GameTooltip:AddLine("Задокументирована для другой расы — на вашей может выглядеть иначе или не сработать.", 1, 0.6, 0.4)
+    end
+    if item.custom then
+        GameTooltip:AddLine("Пользовательская канимация", 0.4, 0.9, 0.8)
+    end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(".cani t " .. item.id, 0.6, 0.8, 1)
+    GameTooltip:AddLine("ЛКМ — включить/выключить", 0.55, 0.55, 0.55)
+    GameTooltip:AddLine("ПКМ — меню", 0.55, 0.55, 0.55)
+    GameTooltip:Show()
+end
+
+local function ShowRowMenu(btn)
+    local item = btn.item
+    if not item then return end
+    local isFav = ns.IsFavorite(item.id)
+    local menu = {
+        { text = ".cani t " .. item.id, isTitle = true, notCheckable = true },
+        { text = isFav and "|cffff6060Убрать из избранного|r" or "|cffffd100В избранное|r", notCheckable = true,
+          func = function()
+              ns.ToggleFavorite(item.id)
+              RefreshList()
+          end },
+        { text = "Редактировать название", notCheckable = true,
+          func = function() EDIT_FRAME:Open(item.id, ResolveDisplayName(item.id, item.entry, "all")) end },
+        { text = "Скопировать команду", notCheckable = true,
+          func = function() ns.CopyAnimCommand(item.id) end },
+        { text = "|cffff4040Удалить из моих|r", notCheckable = true,
+          func = function()
+              if item.custom then
+                  CaniUserButtonsDB[item.id] = nil
+                  ns.Print("Удалено: " .. item.id)
+                  RefreshList()
+              end
+          end },
+        { text = "|cff888888Отмена|r", notCheckable = true, func = function() end },
+    }
+    EasyMenu(menu, mainFrame.contextMenu, "cursor", 0, 0, "MENU")
+end
+
+local function CreateRowButtons(f, scroll)
+    f.buttons = {}
+    for i = 1, VISIBLE_ROWS do
+        local btn = CreateFrame("Button", nil, f)
+        btn:SetSize(560, ROW_HEIGHT)
+        btn:EnableMouse(true)
+        btn:SetPoint("LEFT", scroll, "LEFT", 4, 0)
+        if i == 1 then
+            btn:SetPoint("TOP", scroll, "TOP", 0, -2)
+        else
+            btn:SetPoint("TOP", f.buttons[i - 1], "BOTTOM", 0, -1)
+        end
+        btn:SetNormalTexture("Interface\\Tooltips\\UI-Tooltip-Background")
+        btn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        btn:GetHighlightTexture():SetAlpha(0.35)
+
+        btn.chip = btn:CreateTexture(nil, "ARTWORK")
+        btn.chip:SetSize(12, 12)
+        btn.chip:SetPoint("LEFT", 8, 0)
+        btn.chip:SetTexture("Interface\\Buttons\\WHITE8X8")
+
+        btn.favMark = btn:CreateTexture(nil, "OVERLAY")
+        btn.favMark:SetSize(10, 10)
+        btn.favMark:SetPoint("RIGHT", -74, 0)
+        btn.favMark:SetTexture("Interface\\Buttons\\WHITE8X8")
+        btn.favMark:SetVertexColor(1, 0.84, 0.3)
+        btn.favMark:Hide()
+
+        btn.label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        btn.label:SetPoint("LEFT", 26, 0)
+        btn.label:SetJustifyH("LEFT")
+
+        btn.idLabel = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        btn.idLabel:SetPoint("RIGHT", -8, 0)
+        btn.idLabel:SetTextColor(0.6, 0.6, 0.65)
+
+        btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        btn:EnableMouseWheel(true)
+        btn:SetScript("OnMouseWheel", function(_, delta)
+            local scroll = mainFrame.scrollFrame
+            local newOffset = scroll:GetVerticalScroll() - delta * (ROW_HEIGHT + 1)
+            scroll:SetVerticalScroll(math.max(0, newOffset))
+        end)
+        btn:SetScript("OnClick", function(self, mouseButton)
+            if not self.item then return end
+            if mouseButton == "LeftButton" then
+                ns.PlayAnim(self.item.id)
+            else
+                ShowRowMenu(self)
+            end
+        end)
+        btn:SetScript("OnEnter", ShowRowTooltip)
+        btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+        f.buttons[i] = btn
+    end
+end
+
+local function UpdateList()
+    local scroll = mainFrame.scrollFrame
+    local offset = FauxScrollFrame_GetOffset(scroll)
+    local total = #filteredData
+    FauxScrollFrame_Update(scroll, total, VISIBLE_ROWS, ROW_HEIGHT + 1)
+    for i = 1, VISIBLE_ROWS do
+        local index = offset + i
+        local btn = mainFrame.buttons[i]
+        if index <= total then
+            local item = filteredData[index]
+            btn.item = item
+            btn.zebra = (index % 2 == 1)
+            local catId = "mine"
+            if item.entry and item.entry.cats[1] then
+                catId = item.entry.cats[1]
+            else
+                local userCat = item.custom and CaniUserButtonsDB[item.id] and CaniUserButtonsDB[item.id]["__cat"]
+                if userCat and ns.SubcategoryById(userCat) then
+                    catId = userCat
+                end
+            end
+            btn.chip:SetVertexColor(GetSubcatColor(catId))
+            btn.favMark:SetShown(ns.IsFavorite(item.id))
+            btn.label:SetText(ns.TruncateUtf8(item.name, 38))
+            btn.idLabel:SetText(item.id)
+            MarkNormalRow(btn)
+            btn:Show()
+        else
+            btn.item = nil
+            btn:Hide()
+        end
+    end
+end
+
+local function BuildRaceTabs()
+    local defs = { { key = "all", name = "Все расы" } }
+    for _, r in ipairs(ns.RACES) do
+        defs[#defs + 1] = r
+    end
+    for _, tab in ipairs(raceTabs) do
+        tab:Hide()
+    end
+    table.wipe(raceTabs)
+    for i, def in ipairs(defs) do
+        local row = math.floor((i - 1) / 10)
+        local col = (i - 1) % 10
+        local tab = CreateFrame("Button", nil, mainFrame)
+        tab:SetSize(82, 32)
+        tab:SetPoint("TOPLEFT", 18 + col * 84, -54 - row * 30)
+        tab:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-Character-InactiveTab")
+        tab:SetHighlightTexture("Interface\\PaperDollInfoFrame\\UI-Character-Highlight")
+        tab:SetNormalFontObject("GameFontNormalSmall")
+        tab:SetText(def.name)
+        tab:SetScript("OnClick", function()
+            selectedRace = def.key
+            for _, t in ipairs(raceTabs) do
+                t:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-Character-InactiveTab")
+                t:GetFontString():SetTextColor(0.8, 0.8, 0.8)
+            end
+            tab:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-Character-ActiveTab")
+            tab:GetFontString():SetTextColor(1, 0.84, 0.3)
+            RefreshList()
+        end)
+        if def.key == selectedRace then
+            tab:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-Character-ActiveTab")
+            tab:GetFontString():SetTextColor(1, 0.84, 0.3)
+        end
+        if def.key == ns.GetPlayerRaceKey() then
+            tab:GetFontString():SetTextColor(0.55, 1, 0.55)
+        end
+        raceTabs[#raceTabs + 1] = tab
+    end
+end
+
+local function BuildSubcatButtons()
+    for _, btn in ipairs(subcatButtons) do
+        btn:Hide()
+    end
+    table.wipe(subcatButtons)
+    local yOffset = 0
+    for _, cat in ipairs(ns.SUBCATEGORIES) do
+        local btn = CreateFrame("Button", nil, mainFrame)
+        btn:SetSize(200, 28)
+        btn:SetPoint("TOPLEFT", 24, -138 - yOffset)
+        btn:EnableMouse(true)
+        btn:SetNormalTexture("Interface\\Tooltips\\UI-Tooltip-Background")
+        btn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        btn:GetHighlightTexture():SetAlpha(0.35)
+        btn.bar = btn:CreateTexture(nil, "ARTWORK")
+        btn.bar:SetSize(4, 20)
+        btn.bar:SetPoint("LEFT", 6, 0)
+        btn.bar:SetTexture("Interface\\Buttons\\WHITE8X8")
+        btn.bar:SetVertexColor(unpack(cat.color))
+        btn.label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        btn.label:SetPoint("LEFT", 18, 0)
+        btn.label:SetText(cat.name)
+        btn:SetScript("OnClick", function()
+            selectedSubcat = cat.id
+            for _, b in ipairs(subcatButtons) do
+                b:GetNormalTexture():SetVertexColor(0.10, 0.10, 0.13)
+                b.label:SetTextColor(unpack(COLOR_TEXT))
+            end
+            btn:GetNormalTexture():SetVertexColor(unpack(COLOR_ROW_SEL))
+            btn.label:SetTextColor(unpack(COLOR_GOLD))
+            RefreshList()
+        end)
+        if cat.id == selectedSubcat then
+            btn:GetNormalTexture():SetVertexColor(unpack(COLOR_ROW_SEL))
+            btn.label:SetTextColor(unpack(COLOR_GOLD))
+        else
+            btn:GetNormalTexture():SetVertexColor(0.10, 0.10, 0.13)
+            btn.label:SetTextColor(unpack(COLOR_TEXT))
+        end
+        subcatButtons[#subcatButtons + 1] = btn
+        yOffset = yOffset + 31
+    end
+end
+
+local function MakeOrnateFrame(name, width, height, title)
+    local f = CreateFrame("Frame", name, UIParent, "BasicFrameTemplateWithInset")
+    f:SetSize(width, height)
+    f:SetPoint("CENTER")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetClampedToScreen(true)
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetToplevel(true)
+    f:Hide()
+    f.TitleText:SetText(title)
+    return f
+end
+
+local function CreateEditFrame()
+    local ef = MakeOrnateFrame("CaniMasterEditFrame", 380, 220, "Редактировать название")
+
+    local idLabel = ef:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    idLabel:SetPoint("TOPLEFT", 16, -32)
+    ef.idLabel = idLabel
+
+    local raceLabel = ef:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    raceLabel:SetPoint("TOPLEFT", 16, -56)
+    raceLabel:SetText("Для расы:")
+
+    local raceDropdown = CreateFrame("Frame", "CaniMasterEditRaceDropdown", ef, "UIDropDownMenuTemplate")
+    raceDropdown:SetPoint("TOPLEFT", 90, -48)
+    UIDropDownMenu_SetWidth(raceDropdown, 160)
+    ef.raceDropdown = raceDropdown
+
+    local raceList = { "default" }
+    for _, r in ipairs(ns.RACES) do
+        raceList[#raceList + 1] = r.key
+    end
+
+    UIDropDownMenu_Initialize(raceDropdown, function(self, level)
+        for _, race in ipairs(raceList) do
+            local info = UIDropDownMenu_CreateInfo()
+            local r = ns.RaceByKey(race)
+            info.text = race == "default" and "Общее название" or (r and r.name or race)
+            info.value = race
+            info.func = function(button)
+                UIDropDownMenu_SetSelectedValue(raceDropdown, button.value)
+                UIDropDownMenu_SetText(raceDropdown, info.text)
+                local o = CaniDB.AnimOverrides and CaniDB.AnimOverrides[ef.animID]
+                local text = (o and o[button.value]) or ""
+                ef.editBox:SetText(text)
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+
+    local edit = CreateFrame("EditBox", nil, ef, "InputBoxTemplate")
+    edit:SetSize(340, 24)
+    edit:SetPoint("TOPLEFT", 16, -100)
+    edit:SetAutoFocus(false)
+    edit:SetMaxLetters(80)
+    ef.editBox = edit
+
+    local btnReset = CreateFrame("Button", nil, ef, "UIPanelButtonTemplate")
+    btnReset:SetSize(90, 24)
+    btnReset:SetPoint("BOTTOMLEFT", 16, 16)
+    btnReset:SetText("Сброс")
+    btnReset:SetScript("OnClick", function()
+        if ef.originalDesc then
+            ef.editBox:SetText(ef.originalDesc)
+        end
+    end)
+
+    local btnCancel = CreateFrame("Button", nil, ef, "UIPanelButtonTemplate")
+    btnCancel:SetSize(90, 24)
+    btnCancel:SetPoint("BOTTOM", 0, 16)
+    btnCancel:SetText("Отмена")
+    btnCancel:SetScript("OnClick", function() ef:Hide() end)
+
+    local btnSave = CreateFrame("Button", nil, ef, "UIPanelButtonTemplate")
+    btnSave:SetSize(90, 24)
+    btnSave:SetPoint("BOTTOMRIGHT", -16, 16)
+    btnSave:SetText("Сохранить")
+    btnSave:SetScript("OnClick", function()
+        if not ef.animID then return end
+        local race = UIDropDownMenu_GetSelectedValue(raceDropdown) or "default"
+        local text = ef.editBox:GetText():gsub("^%s+", ""):gsub("%s+$", "")
+        CaniDB.AnimOverrides = CaniDB.AnimOverrides or {}
+        CaniDB.AnimOverrides[ef.animID] = CaniDB.AnimOverrides[ef.animID] or {}
+        if text == "" or text == ef.originalDesc then
+            CaniDB.AnimOverrides[ef.animID][race] = nil
+            if not next(CaniDB.AnimOverrides[ef.animID]) then
+                CaniDB.AnimOverrides[ef.animID] = nil
+            end
+        else
+            CaniDB.AnimOverrides[ef.animID][race] = text
+        end
+        ef:Hide()
+        RefreshList()
+    end)
+
+    function ef:Open(animID, originalDesc)
+        self.animID = animID
+        self.originalDesc = originalDesc or ""
+        self.idLabel:SetText(("ID: %d"):format(animID))
+        UIDropDownMenu_SetSelectedValue(raceDropdown, "default")
+        UIDropDownMenu_SetText(raceDropdown, "Общее название")
+        self.editBox:SetText(originalDesc or "")
+        self:Show()
+        self.editBox:SetFocus()
+    end
+
+    return ef
+end
+
+local function CreateAddFrame()
+    local af = MakeOrnateFrame("CaniMasterAddFrame", 400, 260, "Добавить канимацию")
+
+    local idLabel = af:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    idLabel:SetPoint("TOPLEFT", 16, -32)
+    idLabel:SetText("ID анимации (например, из .cani t):")
+
+    local idBox = CreateFrame("EditBox", nil, af, "InputBoxTemplate")
+    idBox:SetSize(160, 24)
+    idBox:SetPoint("TOPLEFT", 16, -52)
+    idBox:SetAutoFocus(false)
+    idBox:SetNumeric(true)
+    idBox:SetMaxLetters(10)
+
+    local raceLabel = af:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    raceLabel:SetPoint("TOPLEFT", 200, -32)
+    raceLabel:SetText("Раса:")
+
+    local raceDropdown = CreateFrame("Frame", "CaniMasterAddRaceDropdown", af, "UIDropDownMenuTemplate")
+    raceDropdown:SetPoint("TOPLEFT", 196, -46)
+    UIDropDownMenu_SetWidth(raceDropdown, 150)
+    UIDropDownMenu_SetText(raceDropdown, "default")
+
+    local raceList = { "default" }
+    for _, r in ipairs(ns.RACES) do
+        raceList[#raceList + 1] = r.key
+    end
+    UIDropDownMenu_Initialize(raceDropdown, function(self, level)
+        for _, race in ipairs(raceList) do
+            local info = UIDropDownMenu_CreateInfo()
+            local r = ns.RaceByKey(race)
+            info.text = race == "default" and "Общая" or (r and r.name or race)
+            info.value = race
+            info.func = function(button)
+                UIDropDownMenu_SetSelectedValue(raceDropdown, button.value)
+                UIDropDownMenu_SetText(raceDropdown, info.text)
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+
+    local catLabel = af:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    catLabel:SetPoint("TOPLEFT", 16, -86)
+    catLabel:SetText("Категория:")
+
+    local catDropdown = CreateFrame("Frame", "CaniMasterAddCatDropdown", af, "UIDropDownMenuTemplate")
+    catDropdown:SetPoint("TOPLEFT", 96, -92)
+    UIDropDownMenu_SetWidth(catDropdown, 200)
+    local defaultCat = ns.SUBCATEGORIES[1]
+    UIDropDownMenu_SetText(catDropdown, defaultCat.name)
+
+    UIDropDownMenu_Initialize(catDropdown, function(self, level)
+        for _, cat in ipairs(ns.SUBCATEGORIES) do
+            if cat.id ~= "mine" then
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = cat.name
+                info.value = cat.id
+                info.func = function(button)
+                    UIDropDownMenu_SetSelectedValue(catDropdown, button.value)
+                    UIDropDownMenu_SetText(catDropdown, cat.name)
+                end
+                UIDropDownMenu_AddButton(info, level)
+            end
+        end
+    end)
+
+    local nameLabel = af:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    nameLabel:SetPoint("TOPLEFT", 16, -132)
+    nameLabel:SetText("Название:")
+
+    local nameBox = CreateFrame("EditBox", nil, af, "InputBoxTemplate")
+    nameBox:SetSize(340, 24)
+    nameBox:SetPoint("TOPLEFT", 16, -148)
+    nameBox:SetAutoFocus(false)
+    nameBox:SetMaxLetters(80)
+
+    local btnCancel = CreateFrame("Button", nil, af, "UIPanelButtonTemplate")
+    btnCancel:SetSize(90, 24)
+    btnCancel:SetPoint("BOTTOMLEFT", 16, 16)
+    btnCancel:SetText("Отмена")
+    btnCancel:SetScript("OnClick", function() af:Hide() end)
+
+    local btnTest = CreateFrame("Button", nil, af, "UIPanelButtonTemplate")
+    btnTest:SetSize(90, 24)
+    btnTest:SetPoint("BOTTOM", 0, 16)
+    btnTest:SetText("Проверить")
+    btnTest:SetScript("OnClick", function()
+        local id = tonumber(idBox:GetText())
+        if id then
+            ns.PlayAnim(id)
+        end
+    end)
+
+    local btnSave = CreateFrame("Button", nil, af, "UIPanelButtonTemplate")
+    btnSave:SetSize(90, 24)
+    btnSave:SetPoint("BOTTOMRIGHT", -16, 16)
+    btnSave:SetText("Сохранить")
+    btnSave:SetScript("OnClick", function()
+        local id = tonumber(idBox:GetText())
+        local name = nameBox:GetText():gsub("^%s+", ""):gsub("%s+$", "")
+        if not id or id <= 0 then
+            ns.Print("|cffff6060Введите корректный числовой ID.|r")
+            return
+        end
+        if name == "" then
+            ns.Print("|cffff6060Введите название.|r")
+            return
+        end
+        local race = UIDropDownMenu_GetSelectedValue(raceDropdown) or "default"
+        local cat = UIDropDownMenu_GetSelectedValue(catDropdown) or defaultCat.id
+        CaniUserButtonsDB[id] = CaniUserButtonsDB[id] or {}
+        CaniUserButtonsDB[id][race] = name
+        CaniUserButtonsDB[id]["__cat"] = cat
+        ns.Print(("Сохранено: %d → %s"):format(id, name))
+        af:Hide()
+        RefreshList()
+    end)
+
+    function af:Open()
+        idBox:SetText("")
+        nameBox:SetText("")
+        UIDropDownMenu_SetSelectedValue(raceDropdown, "default")
+        UIDropDownMenu_SetText(raceDropdown, "Общая")
+        UIDropDownMenu_SetSelectedValue(catDropdown, defaultCat.id)
+        UIDropDownMenu_SetText(catDropdown, defaultCat.name)
+        self:Show()
+        idBox:SetFocus()
+    end
+
+    return af
+end
+
+local function CreateProfileFrame()
+    local pf = MakeOrnateFrame("CaniMasterProfileFrame", 480, 300, "Профиль: экспорт и импорт")
+
+    local exportLabel = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    exportLabel:SetPoint("TOPLEFT", 16, -32)
+    exportLabel:SetText("Ваш код (переименования + мои канимации):")
+
+    local exportBox = CreateFrame("EditBox", nil, pf, "InputBoxTemplate")
+    exportBox:SetSize(420, 24)
+    exportBox:SetPoint("TOPLEFT", 16, -50)
+    exportBox:SetAutoFocus(false)
+    exportBox:SetMaxLetters(0)
+    exportBox:SetFontObject(ChatFontNormal)
+    exportBox:SetTextInsets(6, 6, 4, 4)
+
+    local btnCopy = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
+    btnCopy:SetSize(110, 24)
+    btnCopy:SetPoint("TOPLEFT", 16, -80)
+    btnCopy:SetText("Экспорт")
+    btnCopy:SetScript("OnClick", function()
+        local code, err = ns.ExportProfile()
+        if code then
+            exportBox:SetText(code)
+            exportBox:HighlightText()
+            exportBox:SetFocus()
+        else
+            ns.Print("|cffff6060" .. (err or "Экспорт не удался.") .. "|r")
+        end
+    end)
+
+    local sep = pf:CreateTexture(nil, "ARTWORK")
+    sep:SetColorTexture(0.6, 0.55, 0.35, 0.4)
+    sep:SetSize(420, 1)
+    sep:SetPoint("TOPLEFT", 16, -114)
+
+    local importLabel = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    importLabel:SetPoint("TOPLEFT", 16, -124)
+    importLabel:SetText("Код друга (заменит ваш профиль):")
+
+    local importBox = CreateFrame("EditBox", nil, pf, "InputBoxTemplate")
+    importBox:SetSize(420, 24)
+    importBox:SetPoint("TOPLEFT", 16, -142)
+    importBox:SetAutoFocus(false)
+    importBox:SetMaxLetters(0)
+    importBox:SetFontObject(ChatFontNormal)
+    importBox:SetTextInsets(6, 6, 4, 4)
+
+    local btnImport = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
+    btnImport:SetSize(110, 24)
+    btnImport:SetPoint("TOPLEFT", 16, -172)
+    btnImport:SetText("Импорт")
+    btnImport:SetScript("OnClick", function()
+        local code = importBox:GetText():gsub("^%s+", ""):gsub("%s+$", "")
+        local ok, result = ns.ImportProfile(code)
+        if ok then
+            importBox:SetText("")
+            ns.Print("Профиль импортирован, записей: " .. result)
+            RefreshList()
+            pf:Hide()
+        else
+            ns.Print("|cffff6060" .. (result or "Импорт не удался.") .. "|r")
+        end
+    end)
+
+    local btnClose = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
+    btnClose:SetSize(90, 24)
+    btnClose:SetPoint("BOTTOMRIGHT", -16, 16)
+    btnClose:SetText("Закрыть")
+    btnClose:SetScript("OnClick", function() pf:Hide() end)
+
+    return pf
+end
+
+local function MakeIconButton(parent, size, texture, tooltipTitle, tooltipText, onClick)
+    local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    btn:SetSize(size, size)
+    local icon = btn:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetTexture(texture)
+    btn:SetNormalTexture(icon)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(tooltipTitle, 1, 0.84, 0.3)
+        GameTooltip:AddLine(tooltipText, 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    btn:SetScript("OnClick", onClick)
+    return btn
+end
+
+local function CreateUI()
+    if mainFrame then return end
+    local f = CreateFrame("Frame", "CaniMasterFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetSize(880, 640)
+    f:SetPoint("CENTER")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetClampedToScreen(true)
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 32,
+        insets = { left = 11, right = 12, top = 12, bottom = 11 },
+    })
+    tinsert(UISpecialFrames, "CaniMasterFrame")
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOP", 0, -14)
+    title:SetText("CaniMaster")
+    title:SetTextColor(unpack(COLOR_GOLD))
+
+    local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    subtitle:SetPoint("TOP", 0, -34)
+    subtitle:SetText("библиотека канимаций — .cani t <id>")
+    subtitle:SetTextColor(0.7, 0.7, 0.72)
+
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, -2)
+
+    local subLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    subLabel:SetPoint("TOPLEFT", 24, -122)
+    subLabel:SetText("Подкатегории")
+    subLabel:SetTextColor(0.75, 0.72, 0.6)
+
+    local search = CreateFrame("EditBox", "CaniMasterSearchBox", f, "SearchBoxTemplate")
+    search:SetSize(300, 24)
+    search:SetPoint("TOPRIGHT", -30, -120)
+    search:SetAutoFocus(false)
+    search.Instructions:SetText("Поиск по названию или ID...")
+    local searchTimer
+    search:SetScript("OnTextChanged", function(self)
+        SearchBoxTemplate_OnTextChanged(self)
+        if searchTimer then
+            searchTimer:Cancel()
+        end
+        searchTimer = C_Timer.NewTimer(0.2, function()
+            searchPattern = ns.LowerRu(self:GetText())
+            FilterData()
+            mainFrame.UpdateList()
+            UpdateStatus()
+            searchTimer = nil
+        end)
+    end)
+
+    local scroll = CreateFrame("ScrollFrame", "CaniMasterScrollFrame", f, "FauxScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 248, -170)
+    scroll:SetPoint("BOTTOMRIGHT", -46, -78)
+
+    f.scrollFrame = scroll
+    f.contextMenu = CreateFrame("Frame", "CaniMasterContextMenu", UIParent, "UIDropDownMenuTemplate")
+    CreateRowButtons(f, scroll)
+
+    scroll:SetScript("OnVerticalScroll", function(self, offset)
+        FauxScrollFrame_OnVerticalScroll(self, offset, ROW_HEIGHT + 1, UpdateList)
+    end)
+    f.UpdateList = UpdateList
+
+    CHECK_FAV = CreateFrame("CheckButton", "CaniMasterFavCheck", f, "UICheckButtonTemplate")
+    CHECK_FAV:SetPoint("BOTTOMLEFT", 24, 20)
+    CHECK_FAV:SetSize(24, 24)
+    _G["CaniMasterFavCheckText"]:SetText("Только избранное")
+    _G["CaniMasterFavCheckText"]:SetFontObject("GameFontNormalSmall")
+    CHECK_FAV:SetScript("OnClick", function(self)
+        favoritesOnly = self:GetChecked() and true or false
+        FilterData()
+        mainFrame.UpdateList()
+        UpdateStatus()
+    end)
+
+    local btnAdd = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_FoxKit",
+        "Добавить канимацию", "Нашли новую? Добавьте её в библиотеку.", function() ADD_FRAME:Open() end)
+    btnAdd:SetPoint("BOTTOMRIGHT", -140, 20)
+
+    local btnProfile = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Book_07",
+        "Профиль", "Экспорт и импорт ваших названий и канимаций.", function() PROFILE_FRAME:Show() end)
+    btnProfile:SetPoint("RIGHT", btnAdd, "LEFT", -8, 0)
+
+    local btnInfo = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Note_01",
+        "Что такое канимации?", "Гайд: как искать новые канимации.", function() INFO_FRAME:Show() end)
+    btnInfo:SetPoint("RIGHT", btnProfile, "LEFT", -8, 0)
+
+    local status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    status:SetPoint("BOTTOMLEFT", 200, 26)
+    status:SetPoint("BOTTOMRIGHT", -180, 26)
+    status:SetJustifyH("LEFT")
+    f.statusText = status
+
+    mainFrame = f
+
+    EDIT_FRAME = CreateEditFrame()
+    ADD_FRAME = CreateAddFrame()
+    PROFILE_FRAME = CreateProfileFrame()
+    INFO_FRAME = ns.CreateInfoFrame()
+
+    if not ns._raceChosen then
+        local raceKey = ns.GetPlayerRaceKey()
+        if raceKey and ns.RaceByKey(raceKey) then
+            selectedRace = raceKey
+        end
+        ns._raceChosen = true
+    end
+
+    BuildRaceTabs()
+    BuildSubcatButtons()
+    RefreshList()
+end
+
+function ns.ToggleUI()
+    if mainFrame and mainFrame:IsShown() then
+        mainFrame:Hide()
+    else
+        CreateUI()
+        mainFrame:Show()
+        ns.RefreshUI()
+    end
+end

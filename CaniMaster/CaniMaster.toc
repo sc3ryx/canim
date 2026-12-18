@@ -1,0 +1,15 @@
+## Interface: 90207
+## Title: CaniMaster
+## Notes: Full library of canimations (.cani t) with per-race categories, search, favorites and profile export.
+## Notes-ruRU: Полная библиотека канимаций (.cani t) с категориями по расам, поиском, избранным и экспортом профиля.
+## Author: sc3ryx
+## Version: 1.0.0
+## X-Category: Roleplay
+## SavedVariables: CaniDB, CaniUserButtonsDB
+## SavedVariablesPerCharacter: CaniCharDB
+
+Core.lua
+Data.lua
+Info.lua
+UI.lua
+Minimap.lua
