@@ -54,7 +54,16 @@ function ns.AddAnim(id, name, cat, races, note)
         entry = { id = id, cats = {}, raceNames = {} }
         ns.AnimDB[id] = entry
     end
-    entry.cats[#entry.cats + 1] = cat
+    local already = false
+    for _, c in ipairs(entry.cats) do
+        if c == cat then
+            already = true
+            break
+        end
+    end
+    if not already then
+        entry.cats[#entry.cats + 1] = cat
+    end
     entry.name = entry.name or name
     if races then
         for _, r in ipairs(races) do
@@ -97,15 +106,18 @@ function ns.RaceByKey(key)
 end
 
 function ns.IsFavorite(id)
-    return CaniCharDB and CaniCharDB[id] == true
+    return CaniDB ~= nil
+        and CaniDB.Favorites ~= nil
+        and CaniDB.Favorites[id] == true
 end
 
 function ns.ToggleFavorite(id)
+    CaniDB.Favorites = CaniDB.Favorites or {}
     if ns.IsFavorite(id) then
-        CaniCharDB[id] = nil
+        CaniDB.Favorites[id] = nil
         return false
     else
-        CaniCharDB[id] = true
+        CaniDB.Favorites[id] = true
         return true
     end
 end
@@ -297,3 +309,92 @@ ns.AddAnim(17348, "Походка с рукой на поясе",              "
 ns.AddAnim(22119, "Шаг с указанием рукой",                 "walk")
 ns.AddAnim(5080,  "Сальто назад",                          "misc")
 ns.AddAnim(5188,  "Сальто вперёд",                         "misc")
+
+ns.AddAnim(571, "Сбит с ног (лёжа, цикл)", "misc", nil, "Knockdown, Sleep")
+ns.AddAnim(573, "На коленях (мольба, цикл)", "stances", nil, "KneelLoop, HoldRifle")
+ns.AddAnim(577, "Хвастство (показать мускулы)", "emotes", nil, "EmoteFlex")
+ns.AddAnim(594, "Разговор (жестикуляция)", "emotes", nil, "EmoteTalk")
+ns.AddAnim(602, "Разговор с восклицанием", "emotes", nil, "EmoteTalkExclamation, EmoteTalk")
+ns.AddAnim(621, "На коленях, руки вверх (мольба)", "stances", nil, "EmoteKneel, EmoteWave, Hover")
+ns.AddAnim(626, "На коленях с мольбой", "stances", nil, "KneelLoop, EmoteBeg")
+ns.AddAnim(630, "Стеснение (вариант 1)", "emotes", nil, "EmoteShy")
+ns.AddAnim(643, "Хвастство (вариант 2)", "emotes", nil, "EmoteFlex")
+ns.AddAnim(658, "Спать (лёжа, цикл)", "sitting", nil, "Sleep, ReadySpellDirected")
+ns.AddAnim(681, "Плач (цикл)", "emotes", nil, "EmoteCry")
+ns.AddAnim(682, "Стеснение с мольбой", "emotes", nil, "EmoteShy, EmoteBeg")
+ns.AddAnim(702, "Танец (эмоут-цикл)", "dance", nil, "EmoteDance, Whirlwind")
+ns.AddAnim(704, "На коленях, пригнувшись к земле", "stances", nil, "KneelLoop, SitChairLow, EmoteCry +")
+ns.AddAnim(727, "Смех (вариант 2)", "emotes", nil, "EmoteLaugh")
+ns.AddAnim(765, "Мольба с заломом рук", "emotes", nil, "EmoteBeg, Stun, Sleep")
+ns.AddAnim(766, "Указать пальцем", "emotes", nil, "EmotePoint")
+ns.AddAnim(782, "На коленях (эмоут-цикл)", "stances", nil, "EmoteKneel, KneelLoop")
+ns.AddAnim(788, "Спать лицом вниз", "sitting", nil, "SleepDown, Sleep")
+ns.AddAnim(823, "Сидя на высоком стуле", "sitting", nil, "SitChairHigh, Ready2H, EmoteTalk")
+ns.AddAnim(856, "Хвастство (кулаки сжаты)", "emotes", nil, "EmoteFlex, HandsClosed")
+ns.AddAnim(861, "Указать пальцем (вариант 2)", "emotes", nil, "EmotePoint")
+ns.AddAnim(898, "Салют (отдать честь)", "emotes", nil, "EmoteSalute")
+ns.AddAnim(911, "Сон на спине (вариант 2)", "sitting", nil, "SleepUp")
+ns.AddAnim(913, "Спать (лёжа, вариант 2)", "sitting", nil, "Sleep")
+ns.AddAnim(935, "Спать лицом вниз (вариант 2)", "sitting", nil, "SleepDown, Sleep")
+ns.AddAnim(938, "Стойка стелса (салют)", "stances", nil, "StealthStand, EmoteSalute")
+ns.AddAnim(939, "Приветствие (машет рукой)", "emotes", nil, "EmoteWave")
+ns.AddAnim(989, "Мольба (простая)", "emotes", nil, "EmoteBeg")
+ns.AddAnim(990, "Плач с засыпанием", "emotes", nil, "EmoteCry, Sleep")
+ns.AddAnim(991, "Стеснение (вариант 3)", "emotes", nil, "EmoteShy")
+ns.AddAnim(1041, "Спать (лёжа, вариант 3)", "sitting", nil, "Sleep, Strangulate")
+ns.AddAnim(1048, "Танец (вариант 3)", "dance", nil, "EmoteDance")
+ns.AddAnim(1076, "Стеснение (вариант 5)", "emotes", nil, "EmoteShy")
+ns.AddAnim(1095, "Сидя на земле (грустно)", "sitting", nil, "SitGround, EmoteCry")
+ns.AddAnim(1106, "Аплодисменты (цикл)", "emotes", nil, "EmoteApplaud, Sleep, HipSheath +")
+ns.AddAnim(1120, "Спать на спине", "sitting", nil, "Sleep, SleepUp, SpecialUnarmed")
+ns.AddAnim(1144, "Хвастство (вариант 4)", "emotes", nil, "EmoteFlex")
+ns.AddAnim(1147, "Сон на спине (вариант 3)", "sitting", nil, "SleepUp, Sleep")
+ns.AddAnim(1174, "Стеснение (вариант 6)", "emotes", nil, "EmoteShy")
+ns.AddAnim(1178, "Спать (вариант 5)", "sitting", nil, "Sleep, Attack1H, EmoteNo")
+ns.AddAnim(1185, "Спать (вариант 6)", "sitting", nil, "Sleep, HandsClosed")
+ns.AddAnim(1198, "Сидя на земле (радостно)", "sitting", nil, "SitGround, EmoteCheer, EmoteDanceOnce +")
+ns.AddAnim(1237, "Откинувшись верхом", "sitting", nil, "ReclinedMount, EmoteFlex")
+ns.AddAnim(1239, "Сидя на земле, сгорбившись (еда)", "sitting", nil, "SitGroundDown, SitGround, EmoteEat")
+ns.AddAnim(1252, "Верхом (ликует)", "stances", nil, "Mount, EmoteCheer, EmoteDanceOnce +")
+ns.AddAnim(1290, "Плач (вариант 3)", "emotes", nil, "EmoteCry")
+ns.AddAnim(1298, "Смех (вариант 3)", "emotes", nil, "EmoteLaugh")
+ns.AddAnim(1309, "Мольба (вариант 3)", "emotes", nil, "EmoteBeg")
+ns.AddAnim(1324, "Сидя на стуле (ест)", "sitting", nil, "SitChairMed, EmoteEat, SitChairHigh")
+ns.AddAnim(1390, "Спать лицом вниз (вариант 3)", "sitting", nil, "SleepDown, Sleep, SleepUp")
+ns.AddAnim(1431, "Салют (вариант 2)", "emotes", nil, "EmoteSalute")
+ns.AddAnim(1432, "Поклон (вариант 2)", "emotes", nil, "EmoteBow, Ready1H")
+ns.AddAnim(1435, "Приветствие (вариант 2)", "emotes", nil, "EmoteWave")
+ns.AddAnim(1515, "Поцелуй (воздушный)", "emotes", nil, "EmoteKiss")
+ns.AddAnim(1630, "Аплодисменты (вариант 2)", "emotes", nil, "EmoteApplaud")
+ns.AddAnim(1943, "Сидя на земле (ест)", "sitting", nil, "SitGround, EmoteEatNoSheathe")
+ns.AddAnim(1944, "Сидя на земле (разговор)", "sitting", nil, "SitGround, EmoteTalk")
+ns.AddAnim(1945, "Сидя на земле (аплодирует)", "sitting", nil, "SitGround, EmoteApplaud, EmoteCheer")
+ns.AddAnim(1947, "Сон на боку (вверх)", "sitting", nil, "SleepUp")
+ns.AddAnim(1948, "Сон лицом вниз (вариант 4)", "sitting", nil, "SleepDown")
+ns.AddAnim(1994, "Поцелуй (вариант 2)", "emotes", nil, "EmoteKiss")
+ns.AddAnim(1995, "Поцелуй с ликованием", "emotes", nil, "EmoteKiss, EmoteCheer")
+ns.AddAnim(2009, "Плач (вариант 5)", "emotes", nil, "EmoteCry")
+ns.AddAnim(2020, "Аплодисменты (вариант 4)", "emotes", nil, "EmoteApplaud")
+ns.AddAnim(25990, "Чтение книги (цикл)", "emotes", nil, "EmoteReadLoop, HandsClosed, EmoteEat")
+ns.AddAnim(25997, "Чтение книги (вариант 2)", "emotes", nil, "EmoteReadLoop, HandsClosed, EmoteEat")
+ns.AddAnim(26026, "Мольба (долгая)", "emotes", nil, "EmoteBeg")
+ns.AddAnim(26032, "Танец (один раз)", "dance", nil, "EmoteDanceOnce")
+ns.AddAnim(26118, "Сидит особая 02", "sitting", nil, "WASit02, EmoteEat")
+ns.AddAnim(26129, "Салют сидя", "emotes", nil, "EmoteSalute, SitGround")
+ns.AddAnim(26339, "За стойкой бара: пьёт", "social", nil, "BarPatronEmoteDrink")
+ns.AddAnim(26572, "Поклон глубокий", "emotes", nil, "EmoteBow, KneelStart, KneelLoop")
+ns.AddAnim(26585, "Салют (вариант 4)", "emotes", nil, "EmoteSalute")
+ns.AddAnim(26649, "За стойкой бара: протирает", "social", nil, "BarTendEmoteTalkQuestion, KneelStart, KneelLoop +")
+ns.AddAnim(26767, "Танец с аплодисментами", "dance", nil, "EmoteDance, EmoteApplaud")
+ns.AddAnim(26866, "Засыпает стоя (эмоут)", "misc", nil, "EmoteSleep, SwimRun, CombatExecute +")
+ns.AddAnim(26992, "Поклон (вариант 3)", "emotes", nil, "EmoteBow, KneelEnd")
+ns.AddAnim(26998, "Поклон (вариант 4)", "emotes", nil, "EmoteBow, KneelLoop")
+ns.AddAnim(27912, "Аплодисменты (вариант 5)", "emotes", nil, "EmoteApplaud")
+ns.AddAnim(28069, "Стойка стража 01", "stances", nil, "WAGuardStand01, SpellSleepDown, SitGround")
+ns.AddAnim(28174, "Сидя на земле (уснул)", "sitting", nil, "SitGround, Sleep")
+ns.AddAnim(28368, "Стеснение (вариант 7)", "emotes", nil, "EmoteShy")
+ns.AddAnim(28390, "Сидя на земле (дремлет)", "sitting", nil, "SitGround, Sleep")
+ns.AddAnim(28442, "Работа (эмоут)", "emotes", nil, "EmoteWork, EmoteEat")
+ns.AddAnim(28533, "Сидит особая 01 (плачет)", "sitting", nil, "WASit01, EmoteCry")
+ns.AddAnim(28541, "Пьяная походка", "walk", nil, "WADrunkWalk, EmoteCry, Stun")
+ns.AddAnim(29363, "Стойка стелса (танец)", "stances", nil, "StealthStand, CastOutStrong, EmoteDance")

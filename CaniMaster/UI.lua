@@ -33,7 +33,6 @@ local COLOR_ROW_ALT = { 0.145, 0.115, 0.12 }
 local COLOR_ROW_SEL = { 0.34, 0.20, 0.18 }
 local COLOR_TAB = { 0.10, 0.085, 0.09 }
 local COLOR_TAB_BORDER = { 0.30, 0.22, 0.21 }
-local EDGE_ROUNDED = "Interface\\Tooltips\\UI-Tooltip-Border"
 
 local function RGBA(c, a)
     return c[1], c[2], c[3], a
@@ -617,14 +616,7 @@ local function MakeOrnateFrame(name, width, height, title)
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetToplevel(true)
     f:Hide()
-    f:SetBackdrop({
-        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-        edgeFile = EDGE_ROUNDED,
-        edgeSize = 10,
-        insets = { left = 4, right = 4, top = 4, bottom = 4 },
-    })
-    f:SetBackdropColor(0.05, 0.045, 0.05, 0.97)
-    f:SetBackdropBorderColor(0.62, 0.34, 0.30, 0.9)
+    ns.ApplyRoundedBackdrop(f, 0.97)
 
     local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     t:SetPoint("TOP", 0, -10)
@@ -979,14 +971,7 @@ local function CreateUI()
     f:SetClampedToScreen(true)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
-    f:SetBackdrop({
-        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-        edgeFile = EDGE_ROUNDED,
-        edgeSize = 10,
-        insets = { left = 4, right = 4, top = 4, bottom = 4 },
-    })
-    f:SetBackdropColor(0.055, 0.045, 0.05, 0.97)
-    f:SetBackdropBorderColor(RGBA(COLOR_ACCENT, 0.9))
+    ns.ApplyRoundedBackdrop(f, 0.97)
     tinsert(UISpecialFrames, "CaniMasterFrame")
 
     local header = f:CreateTexture(nil, "BACKGROUND", nil, 1)

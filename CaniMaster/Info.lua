@@ -57,14 +57,7 @@ function ns.CreateInfoFrame()
     inf:SetFrameStrata("FULLSCREEN_DIALOG")
     inf:SetToplevel(true)
     inf:Hide()
-    inf:SetBackdrop({
-        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 10,
-        insets = { left = 4, right = 4, top = 4, bottom = 4 },
-    })
-    inf:SetBackdropColor(0.05, 0.045, 0.05, 0.97)
-    inf:SetBackdropBorderColor(0.62, 0.34, 0.30, 0.9)
+    ns.ApplyRoundedBackdrop(inf, 0.97)
 
     local title = inf:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOP", 0, -10)

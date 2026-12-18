@@ -25,6 +25,13 @@ loadedFrame:SetScript("OnEvent", function(_, event, arg1)
                 CaniDB.settings[k] = v
             end
         end
+        CaniDB.Favorites = CaniDB.Favorites or {}
+        for id, v in pairs(CaniCharDB) do
+            if v == true then
+                CaniDB.Favorites[tonumber(id) or id] = true
+                CaniCharDB[id] = nil
+            end
+        end
         ns.settings = CaniDB.settings
         if ns.InitMinimap then ns.InitMinimap() end
         ns.Print(("CaniMaster %s загружен. Команда: /cani"):format(ns.version or ""))
@@ -39,6 +46,18 @@ function ns.Print(msg)
     if DEFAULT_CHAT_FRAME then
         DEFAULT_CHAT_FRAME:AddMessage("|cffb48cffCaniMaster:|r " .. msg)
     end
+end
+
+function ns.ApplyRoundedBackdrop(f, bgAlpha)
+    f:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        tile = false,
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 16,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
+    })
+    f:SetBackdropColor(0.05, 0.045, 0.05, bgAlpha or 0.97)
+    f:SetBackdropBorderColor(0.68, 0.38, 0.34, 1)
 end
 
 local function LowerRu(s)
