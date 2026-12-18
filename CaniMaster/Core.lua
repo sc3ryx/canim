@@ -123,6 +123,13 @@ function ns.PlayAnim(id)
     if ns.UpdateStatus then ns.UpdateStatus() end
 end
 
+function ns.StopAnim()
+    SendChatMessage(".cani t 0", "WHISPER", nil, UnitName("player"))
+    ns.currentId = nil
+    ns.Print("Канимация остановлена: .cani t 0")
+    if ns.UpdateStatus then ns.UpdateStatus() end
+end
+
 function ns.CopyAnimCommand(id)
     ChatFrame_OpenChat(".cani t " .. id, DEFAULT_CHAT_FRAME)
 end

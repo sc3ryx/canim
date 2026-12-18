@@ -510,7 +510,7 @@ local function BuildSubcatButtons(startY)
 end
 
 local function MakeOrnateFrame(name, width, height, title)
-    local f = CreateFrame("Frame", name, UIParent, "BasicFrameTemplateWithInset")
+    local f = CreateFrame("Frame", name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     f:SetSize(width, height)
     f:SetPoint("CENTER")
     f:SetMovable(true)
@@ -522,7 +522,31 @@ local function MakeOrnateFrame(name, width, height, title)
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetToplevel(true)
     f:Hide()
-    f.TitleText:SetText(title)
+    f:SetBackdrop({
+        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
+    })
+    f:SetBackdropColor(0.05, 0.055, 0.07, 0.97)
+    f:SetBackdropBorderColor(0.62, 0.34, 0.30, 0.9)
+
+    local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    t:SetPoint("TOP", 0, -10)
+    t:SetText(title)
+    t:SetTextColor(0.95, 0.72, 0.68)
+    f.titleText = t
+
+    local accent = f:CreateTexture(nil, "ARTWORK")
+    accent:SetHeight(2)
+    accent:SetPoint("TOPLEFT", 12, -28)
+    accent:SetPoint("TOPRIGHT", -12, -28)
+    accent:SetTexture("Interface\\Buttons\\WHITE8X8")
+    accent:SetVertexColor(0.62, 0.34, 0.30, 0.75)
+
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 0, -2)
+
     return f
 end
 
@@ -872,7 +896,7 @@ local function CreateUI()
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOP", 0, -14)
-    title:SetText("CaniMaster")
+    title:SetText("CaniMaster v2.0")
     title:SetTextColor(unpack(COLOR_GOLD))
 
     local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -917,7 +941,7 @@ local function CreateUI()
 
     local scroll = CreateFrame("ScrollFrame", "CaniMasterScrollFrame", f, "FauxScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 248, -170)
-    scroll:SetPoint("BOTTOMRIGHT", -46, -78)
+    scroll:SetPoint("BOTTOMRIGHT", -46, -64)
 
     f.scrollFrame = scroll
     f.contextMenu = CreateFrame("Frame", "CaniMasterContextMenu", UIParent, "UIDropDownMenuTemplate")
@@ -951,6 +975,10 @@ local function CreateUI()
     local btnInfo = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Note_01",
         "Что такое канимации?", "Гайд: как искать новые канимации.", function() INFO_FRAME:Show() end)
     btnInfo:SetPoint("RIGHT", btnProfile, "LEFT", -8, 0)
+
+    local btnStop = MakeIconButton(f, 28, "Interface\\Icons\\Spell_ChargeNegative",
+        "Остановить канимацию", "Отправить .cani t 0 — снять текущую анимацию.", function() ns.StopAnim() end)
+    btnStop:SetPoint("RIGHT", btnInfo, "LEFT", -8, 0)
 
     local status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     status:SetPoint("BOTTOMLEFT", 200, 26)

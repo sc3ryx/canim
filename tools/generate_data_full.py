@@ -216,7 +216,19 @@ for kit in sorted(segs):
     cat = category(names.get(sorted(segs[kit])[0][1], ''))
     rows.append((kit, ru, cat, note))
 
+from collections import Counter
+name_total = Counter(r[1] for r in rows)
+name_seen = Counter()
+final_rows = []
+for kit, ru, cat, note in rows:
+    name_seen[ru] += 1
+    if name_total[ru] > 1:
+        ru = '%s (вариант %d)' % (ru, name_seen[ru])
+    final_rows.append((kit, ru, cat, note))
+rows = final_rows
+
 print('записей к добавлению:', len(rows))
+print('уникальных названий:', len(name_total), '| с вариантами:', sum(1 for r in rows if '(вариант' in r[1]))
 from collections import Counter
 print('по категориям:', dict(Counter(r[2] for r in rows)))
 
