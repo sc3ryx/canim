@@ -8,6 +8,7 @@ ns.SUBCATEGORIES = {
     { id = "dance",   name = "Танцы",         color = { 1.00, 0.60, 0.20 } },
     { id = "emotes",  name = "Эмоции и жесты", color = { 0.95, 0.50, 0.65 } },
     { id = "social",  name = "Социальные",    color = { 0.90, 0.75, 0.35 } },
+    { id = "stand",   name = "Позы (.mod st)", color = { 0.40, 0.80, 0.90 } },
     { id = "misc",    name = "Разное",        color = { 0.65, 0.65, 0.70 } },
     { id = "mine",    name = "Мои канимации", color = { 0.30, 0.85, 0.75 } },
     { id = "favorites", name = "Избранные",   color = { 1.00, 0.84, 0.30 } },
@@ -35,6 +36,29 @@ ns.RACES = {
 }
 
 ns.AnimDB = {}
+
+ns.StandDB = {}
+
+function ns.AddStandState(id, name, eng)
+    id = tonumber(id)
+    if not id then
+        error("CaniMaster.AddStandState: неверный id: " .. tostring(id))
+    end
+    if not name or name == "" then
+        error("CaniMaster.AddStandState: пустое название у id " .. id)
+    end
+    ns.StandDB[id] = { id = id, name = name, eng = eng or "" }
+    return ns.StandDB[id]
+end
+
+function ns.ResolveStandName(id)
+    local override = CaniDB and CaniDB.StandOverrides and CaniDB.StandOverrides[id]
+    if override then
+        return override
+    end
+    local st = ns.StandDB[id]
+    return st and st.name or ("Поза " .. id)
+end
 
 local raceKeySet = {}
 for _, r in ipairs(ns.RACES) do

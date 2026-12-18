@@ -11,6 +11,7 @@ ns.currentId = nil
 local defaults = {
     minimapAngle = 210,
     uiScale = 1,
+    standCommand = ".mod standstate [%d]",
 }
 
 local loadedFrame = CreateFrame("Frame")
@@ -259,6 +260,24 @@ function ns.StopAnim()
     if ns.OnAnimPlayed then ns.OnAnimPlayed() end
 end
 
+function ns.StandCommand(id)
+    local tpl = ns.Settings().standCommand or ".mod standstate [%d]"
+    return tpl:format(tonumber(id) or 0)
+end
+
+function ns.PlayStand(id)
+    id = tonumber(id)
+    if not id then return end
+    SendChatMessage(ns.StandCommand(id), "WHISPER", nil, UnitName("player"))
+    ns.currentStand = id
+    if ns.UpdateStatus then ns.UpdateStatus() end
+    if ns.OnAnimPlayed then ns.OnAnimPlayed() end
+end
+
+function ns.CopyStandCommand(id)
+    ChatFrame_OpenChat(ns.StandCommand(id), DEFAULT_CHAT_FRAME)
+end
+
 function ns.CopyAnimCommand(id)
     ChatFrame_OpenChat(".cani t " .. id, DEFAULT_CHAT_FRAME)
 end
@@ -275,7 +294,14 @@ SlashCmdList.CANIMASTER = function(msg)
     local cmd, rest = msg:match("^(%S*)%s*(.-)$")
     cmd = LowerRu(cmd)
     if cmd == "help" or cmd == "помощь" then
-        ns.Print("Команды: /cani — открыть библиотеку, /cani <id> — проиграть анимацию, /cani scale 0.8 — масштаб окна (0.6–1.5). Чтобы снять анимацию, нажмите её же ещё раз.")
+        ns.Print("Команды: /cani — открыть библиотеку, /cani <id> — проиграть анимацию, /cani st <id> — поза .mod standstate, /cani scale 0.8 — масштаб окна (0.6–1.5). Чтобы снять анимацию, нажмите её же ещё раз.")
+    elseif cmd == "st" or cmd == "поза" then
+        local v = tonumber(rest)
+        if v then
+            ns.PlayStand(v)
+        else
+            ns.Print("Использование: /cani st <id> — проиграть позу через .mod standstate.")
+        end
     elseif cmd == "scale" or cmd == "масштаб" then
         local v = tonumber(rest)
         if v then
