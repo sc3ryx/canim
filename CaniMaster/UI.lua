@@ -11,21 +11,28 @@ local subcatButtons = {}
 
 local CHECK_FAV, ADD_FRAME, EDIT_FRAME, PROFILE_FRAME, INFO_FRAME
 
-local VISIBLE_ROWS = 13
 local MAX_ROWS = 14
 local ROW_HEIGHT = 28
+
+local scrollOffset = 0
+local listFrame, scrollTrack, scrollThumb
 
 local TAB_ROW_H = 24
 local TAB_GAP_X = 6
 local TAB_GAP_Y = 5
 local TAB_PAD_X = 26
 
-local COLOR_TEXT = { 0.94, 0.94, 0.96 }
-local COLOR_DIM = { 0.55, 0.55, 0.58 }
+local COLOR_TEXT = { 0.93, 0.90, 0.89 }
+local COLOR_DIM = { 0.58, 0.52, 0.52 }
 local COLOR_GOLD = { 1, 0.84, 0.3 }
-local COLOR_ROW = { 0.10, 0.10, 0.13 }
-local COLOR_ROW_ALT = { 0.14, 0.14, 0.18 }
-local COLOR_ROW_SEL = { 0.34, 0.28, 0.12 }
+local COLOR_ACCENT = { 0.62, 0.34, 0.30 }
+local COLOR_ACCENT_HI = { 0.95, 0.72, 0.68 }
+local COLOR_ACCENT_SOFT = { 0.78, 0.50, 0.46 }
+local COLOR_ROW = { 0.105, 0.085, 0.09 }
+local COLOR_ROW_ALT = { 0.145, 0.115, 0.12 }
+local COLOR_ROW_SEL = { 0.34, 0.20, 0.18 }
+local COLOR_TAB = { 0.10, 0.085, 0.09 }
+local COLOR_TAB_BORDER = { 0.30, 0.22, 0.21 }
 
 local allData = {}
 local filteredData = {}
@@ -192,7 +199,7 @@ end
 
 local function MarkSelectedRow(btn)
     btn:GetNormalTexture():SetVertexColor(unpack(COLOR_ROW_SEL))
-    btn.label:SetTextColor(unpack(COLOR_GOLD))
+    btn.label:SetTextColor(unpack(COLOR_ACCENT_HI))
 end
 
 local function MarkNormalRow(btn)
@@ -308,8 +315,8 @@ local function CreateRowButtons(f, scroll)
         end
         btn:SetNormalTexture("Interface\\Buttons\\WHITE8X8")
         btn:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
-        btn:GetHighlightTexture():SetVertexColor(0.65, 0.7, 0.85)
-        btn:GetHighlightTexture():SetAlpha(0.16)
+        btn:GetHighlightTexture():SetVertexColor(unpack(COLOR_ACCENT_SOFT))
+        btn:GetHighlightTexture():SetAlpha(0.14)
 
         btn.chip = btn:CreateTexture(nil, "ARTWORK")
         btn.chip:SetSize(12, 12)
@@ -329,14 +336,14 @@ local function CreateRowButtons(f, scroll)
 
         btn.idLabel = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         btn.idLabel:SetPoint("RIGHT", -8, 0)
-        btn.idLabel:SetTextColor(0.6, 0.6, 0.65)
+        btn.idLabel:SetTextColor(0.62, 0.55, 0.55)
 
         btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         btn:EnableMouseWheel(true)
         btn:SetScript("OnMouseWheel", function(_, delta)
-            local scroll = mainFrame.scrollFrame
-            local newOffset = scroll:GetVerticalScroll() - delta * (ROW_HEIGHT + 1)
-            scroll:SetVerticalScroll(math.max(0, newOffset))
+            if mainFrame and mainFrame.ScrollByRows then
+                mainFrame.ScrollByRows(-delta * 3)
+            end
         end)
         btn:SetScript("OnClick", function(self, mouseButton)
             if not self.item then return end
@@ -353,15 +360,42 @@ local function CreateRowButtons(f, scroll)
     end
 end
 
-local function UpdateList()
-    local scroll = mainFrame.scrollFrame
-    local offset = FauxScrollFrame_GetOffset(scroll)
+local function VisibleRows()
+    if not listFrame then return MAX_ROWS end
+    return math.max(6, math.min(MAX_ROWS, math.floor(listFrame:GetHeight() / (ROW_HEIGHT + 1))))
+end
+
+local function MaxOffset()
+    return math.max(0, #filteredData - VisibleRows())
+end
+
+local function UpdateThumb()
+    if not scrollTrack or not scrollThumb then return end
     local total = #filteredData
-    local visible = math.max(6, math.min(MAX_ROWS, math.floor(scroll:GetHeight() / (ROW_HEIGHT + 1))))
-    FauxScrollFrame_Update(scroll, total, visible, ROW_HEIGHT + 1)
+    local visible = VisibleRows()
+    if total <= visible then
+        scrollTrack:Hide()
+        return
+    end
+    scrollTrack:Show()
+    local trackH = scrollTrack:GetHeight()
+    if trackH <= 0 then return end
+    local thumbH = math.max(24, math.floor(trackH * visible / total + 0.5))
+    scrollThumb:SetHeight(thumbH)
+    local maxTravel = math.max(1, trackH - thumbH)
+    local maxOffset = total - visible
+    local ratio = maxOffset > 0 and math.min(1, scrollOffset / maxOffset) or 0
+    scrollThumb:SetPoint("TOP", scrollTrack, "TOP", 0, -math.floor(ratio * maxTravel + 0.5))
+end
+
+local function UpdateList()
+    if not mainFrame then return end
+    scrollOffset = math.max(0, math.min(MaxOffset(), scrollOffset))
+    local total = #filteredData
+    local visible = VisibleRows()
     for i = 1, MAX_ROWS do
         local btn = mainFrame.buttons[i]
-        local index = offset + i
+        local index = scrollOffset + i
         if i <= visible and index <= total then
             local item = filteredData[index]
             btn.item = item
@@ -386,18 +420,29 @@ local function UpdateList()
             btn:Hide()
         end
     end
+    UpdateThumb()
+end
+
+local function ScrollByRows(rows)
+    scrollOffset = math.max(0, math.min(MaxOffset(), scrollOffset + rows))
+    UpdateList()
+end
+
+local function ScrollToTop()
+    scrollOffset = 0
+    UpdateList()
 end
 
 local function ApplyTabVisual(tab, selected)
     tab.selected = selected
     if selected then
-        tab.bg:SetVertexColor(0.24, 0.19, 0.09, 0.95)
-        tab.border:SetVertexColor(0.85, 0.66, 0.24, 0.95)
-        tab.label:SetTextColor(1, 0.84, 0.3)
+        tab.bg:SetVertexColor(0.32, 0.18, 0.16, 0.95)
+        tab.border:SetVertexColor(0.72, 0.42, 0.38, 0.95)
+        tab.label:SetTextColor(unpack(COLOR_ACCENT_HI))
     else
-        tab.bg:SetVertexColor(0.09, 0.09, 0.12, 0.9)
-        tab.border:SetVertexColor(0.26, 0.26, 0.31, 0.8)
-        tab.label:SetTextColor(0.78, 0.78, 0.82)
+        tab.bg:SetVertexColor(unpack(COLOR_TAB), 0.9)
+        tab.border:SetVertexColor(unpack(COLOR_TAB_BORDER), 0.8)
+        tab.label:SetTextColor(0.80, 0.74, 0.73)
     end
     if tab.dot then
         tab.dot:SetShown(tab.isPlayerRace)
@@ -439,22 +484,22 @@ local function BuildRaceTabs()
         bottom = y - TAB_ROW_H
         x = x + width + TAB_GAP_X
         tab:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
-        tab:GetHighlightTexture():SetVertexColor(0.65, 0.7, 0.85)
-        tab:GetHighlightTexture():SetAlpha(0.16)
+        tab:GetHighlightTexture():SetVertexColor(unpack(COLOR_ACCENT_SOFT))
+        tab:GetHighlightTexture():SetAlpha(0.14)
         tab.isPlayerRace = (def.key == playerKey)
         if tab.isPlayerRace then
             tab.dot = tab:CreateTexture(nil, "OVERLAY")
             tab.dot:SetSize(5, 5)
             tab.dot:SetPoint("RIGHT", -8, 0)
             tab.dot:SetTexture("Interface\\Buttons\\WHITE8X8")
-            tab.dot:SetVertexColor(0.45, 0.75, 1)
+            tab.dot:SetVertexColor(unpack(COLOR_ACCENT_SOFT))
         end
         tab:SetScript("OnClick", function()
             selectedRace = def.key
             for _, t in ipairs(raceTabs) do
                 ApplyTabVisual(t, t == tab)
             end
-            mainFrame.scrollFrame:SetVerticalScroll(0)
+            mainFrame.ScrollToTop()
             RefreshList()
         end)
         ApplyTabVisual(tab, def.key == selectedRace)
@@ -477,8 +522,8 @@ local function BuildSubcatButtons(startY)
         btn:EnableMouse(true)
         btn:SetNormalTexture("Interface\\Buttons\\WHITE8X8")
         btn:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
-        btn:GetHighlightTexture():SetVertexColor(0.65, 0.7, 0.85)
-        btn:GetHighlightTexture():SetAlpha(0.16)
+        btn:GetHighlightTexture():SetVertexColor(unpack(COLOR_ACCENT_SOFT))
+        btn:GetHighlightTexture():SetAlpha(0.14)
         btn.bar = btn:CreateTexture(nil, "ARTWORK")
         btn.bar:SetSize(4, 20)
         btn.bar:SetPoint("LEFT", 6, 0)
@@ -490,18 +535,19 @@ local function BuildSubcatButtons(startY)
         btn:SetScript("OnClick", function()
             selectedSubcat = cat.id
             for _, b in ipairs(subcatButtons) do
-                b:GetNormalTexture():SetVertexColor(0.10, 0.10, 0.13)
+                b:GetNormalTexture():SetVertexColor(unpack(COLOR_TAB))
                 b.label:SetTextColor(unpack(COLOR_TEXT))
             end
             btn:GetNormalTexture():SetVertexColor(unpack(COLOR_ROW_SEL))
-            btn.label:SetTextColor(unpack(COLOR_GOLD))
+            btn.label:SetTextColor(unpack(COLOR_ACCENT_HI))
+            mainFrame.ScrollToTop()
             RefreshList()
         end)
         if cat.id == selectedSubcat then
             btn:GetNormalTexture():SetVertexColor(unpack(COLOR_ROW_SEL))
-            btn.label:SetTextColor(unpack(COLOR_GOLD))
+            btn.label:SetTextColor(unpack(COLOR_ACCENT_HI))
         else
-            btn:GetNormalTexture():SetVertexColor(0.10, 0.10, 0.13)
+            btn:GetNormalTexture():SetVertexColor(unpack(COLOR_TAB))
             btn.label:SetTextColor(unpack(COLOR_TEXT))
         end
         subcatButtons[#subcatButtons + 1] = btn
@@ -890,34 +936,57 @@ local function CreateUI()
         edgeSize = 1,
         insets = { left = 0, right = 0, top = 0, bottom = 0 },
     })
-    f:SetBackdropColor(0.05, 0.055, 0.07, 0.97)
-    f:SetBackdropBorderColor(0.34, 0.32, 0.27, 0.9)
+    f:SetBackdropColor(0.055, 0.045, 0.05, 0.97)
+    f:SetBackdropBorderColor(unpack(COLOR_ACCENT), 0.9)
     tinsert(UISpecialFrames, "CaniMasterFrame")
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOP", 0, -14)
     title:SetText("CaniMaster v2.0")
-    title:SetTextColor(unpack(COLOR_GOLD))
+    title:SetTextColor(unpack(COLOR_ACCENT_HI))
 
     local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     subtitle:SetPoint("TOP", 0, -34)
     subtitle:SetText("библиотека канимаций — .cani t <id>")
-    subtitle:SetTextColor(0.62, 0.63, 0.66)
+    subtitle:SetTextColor(0.62, 0.52, 0.52)
 
     local accent = f:CreateTexture(nil, "ARTWORK")
     accent:SetHeight(2)
     accent:SetPoint("TOPLEFT", 16, -48)
     accent:SetPoint("TOPRIGHT", -16, -48)
     accent:SetTexture("Interface\\Buttons\\WHITE8X8")
-    accent:SetVertexColor(0.78, 0.62, 0.24, 0.75)
+    accent:SetVertexColor(unpack(COLOR_ACCENT), 0.75)
 
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, -2)
+    local close = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", -4, -4)
+    close:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+    })
+    close:SetBackdropColor(0.14, 0.10, 0.11, 0.8)
+    close:SetBackdropBorderColor(unpack(COLOR_TAB_BORDER), 0.9)
+    local closeX = close:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    closeX:SetPoint("CENTER", 0, 1)
+    closeX:SetText("x")
+    closeX:SetTextColor(unpack(COLOR_ACCENT_HI))
+    close:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(0.45, 0.16, 0.15, 0.7)
+        self:SetBackdropBorderColor(0.72, 0.34, 0.32, 1)
+        closeX:SetTextColor(1, 0.72, 0.70)
+    end)
+    close:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(0.14, 0.10, 0.11, 0.8)
+        self:SetBackdropBorderColor(unpack(COLOR_TAB_BORDER), 0.9)
+        closeX:SetTextColor(unpack(COLOR_ACCENT_HI))
+    end)
+    close:SetScript("OnClick", function() f:Hide() end)
 
     local subLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     subLabel:SetPoint("TOPLEFT", 24, -122)
     subLabel:SetText("Подкатегории")
-    subLabel:SetTextColor(0.75, 0.72, 0.6)
+    subLabel:SetTextColor(0.75, 0.62, 0.60)
 
     local search = CreateFrame("EditBox", "CaniMasterSearchBox", f, "SearchBoxTemplate")
     search:SetSize(300, 24)
@@ -933,24 +1002,82 @@ local function CreateUI()
         searchTimer = C_Timer.NewTimer(0.2, function()
             searchPattern = ns.LowerRu(self:GetText())
             FilterData()
-            mainFrame.UpdateList()
+            ScrollToTop()
             UpdateStatus()
             searchTimer = nil
         end)
     end)
 
-    local scroll = CreateFrame("ScrollFrame", "CaniMasterScrollFrame", f, "FauxScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 248, -170)
-    scroll:SetPoint("BOTTOMRIGHT", -46, -64)
-
-    f.scrollFrame = scroll
-    f.contextMenu = CreateFrame("Frame", "CaniMasterContextMenu", UIParent, "UIDropDownMenuTemplate")
-    CreateRowButtons(f, scroll)
-
-    scroll:SetScript("OnVerticalScroll", function(self, offset)
-        FauxScrollFrame_OnVerticalScroll(self, offset, ROW_HEIGHT + 1, UpdateList)
+    listFrame = CreateFrame("Frame", "CaniMasterListFrame", f)
+    listFrame:SetPoint("TOPLEFT", 252, -170)
+    listFrame:SetPoint("BOTTOMRIGHT", -34, -64)
+    listFrame:EnableMouseWheel(true)
+    listFrame:SetScript("OnMouseWheel", function(_, delta)
+        ScrollByRows(-delta * 3)
     end)
+
+    f.contextMenu = CreateFrame("Frame", "CaniMasterContextMenu", UIParent, "UIDropDownMenuTemplate")
+    CreateRowButtons(f, listFrame)
+
+    scrollTrack = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    scrollTrack:SetPoint("TOPRIGHT", listFrame, "TOPRIGHT", 4, 0)
+    scrollTrack:SetPoint("BOTTOMRIGHT", listFrame, "BOTTOMRIGHT", 4, -2)
+    scrollTrack:SetWidth(10)
+    scrollTrack:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+    })
+    scrollTrack:SetBackdropColor(0.10, 0.08, 0.085, 0.9)
+    scrollTrack:SetBackdropBorderColor(unpack(COLOR_TAB_BORDER), 0.8)
+    scrollTrack:EnableMouse(true)
+    scrollTrack:SetScript("OnMouseDown", function(self, button)
+        local _, cy = GetCursorPosition()
+        cy = cy / UIParent:GetEffectiveScale()
+        local thumbCenter = scrollThumb:GetTop() - scrollThumb:GetHeight() / 2
+        if cy > thumbCenter then
+            ScrollByRows(VisibleRows())
+        else
+            ScrollByRows(-VisibleRows())
+        end
+    end)
+
+    scrollThumb = CreateFrame("Button", nil, scrollTrack)
+    scrollThumb:SetPoint("TOP", scrollTrack, "TOP", 0, 0)
+    scrollThumb:SetWidth(8)
+    scrollThumb:EnableMouse(true)
+    scrollThumb:SetNormalTexture("Interface\\Buttons\\WHITE8X8")
+    scrollThumb:GetNormalTexture():SetVertexColor(unpack(COLOR_ACCENT), 0.95)
+    scrollThumb:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
+    scrollThumb:GetHighlightTexture():SetVertexColor(1, 0.75, 0.72, 0.35)
+    local thumbDrag
+    scrollThumb:SetScript("OnMouseDown", function(self)
+        thumbDrag = self
+        self:GetNormalTexture():SetVertexColor(unpack(COLOR_ACCENT_SOFT), 1)
+    end)
+    scrollThumb:SetScript("OnMouseUp", function(self)
+        thumbDrag = nil
+        self:GetNormalTexture():SetVertexColor(unpack(COLOR_ACCENT), 0.95)
+    end)
+    scrollThumb:SetScript("OnHide", function()
+        thumbDrag = nil
+    end)
+    scrollThumb:SetScript("OnUpdate", function(self)
+        if not thumbDrag then return end
+        local _, cy = GetCursorPosition()
+        cy = cy / UIParent:GetEffectiveScale()
+        local top = scrollTrack:GetTop()
+        local trackH = scrollTrack:GetHeight()
+        local thumbH = self:GetHeight()
+        local maxTravel = math.max(1, trackH - thumbH)
+        local ratio = math.max(0, math.min(1, (top - cy - thumbH / 2) / maxTravel))
+        scrollOffset = math.floor(ratio * MaxOffset() + 0.5)
+        UpdateList()
+    end)
+
     f.UpdateList = UpdateList
+    f.ScrollByRows = ScrollByRows
+    f.ScrollToTop = ScrollToTop
 
     CHECK_FAV = CreateFrame("CheckButton", "CaniMasterFavCheck", f, "UICheckButtonTemplate")
     CHECK_FAV:SetPoint("BOTTOMLEFT", 24, 20)
@@ -1005,7 +1132,7 @@ local function CreateUI()
     subLabel:SetPoint("TOPLEFT", 24, tabsBottom - 12)
     search:SetPoint("TOPRIGHT", -30, tabsBottom - 12)
     BuildSubcatButtons(tabsBottom - 28)
-    scroll:SetPoint("TOPLEFT", 248, tabsBottom - 60)
+    listFrame:SetPoint("TOPLEFT", 252, tabsBottom - 60)
 
     local side = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
     side:SetBackdrop({
@@ -1014,8 +1141,8 @@ local function CreateUI()
         edgeSize = 1,
         insets = { left = 0, right = 0, top = 0, bottom = 0 },
     })
-    side:SetBackdropColor(0.075, 0.08, 0.10, 0.85)
-    side:SetBackdropBorderColor(0.22, 0.22, 0.26, 0.8)
+    side:SetBackdropColor(0.085, 0.07, 0.075, 0.85)
+    side:SetBackdropBorderColor(unpack(COLOR_TAB_BORDER), 0.8)
     side:SetPoint("TOPLEFT", 14, tabsBottom - 4)
     side:SetPoint("BOTTOMLEFT", 14, 58)
     side:SetWidth(220)
@@ -1026,7 +1153,7 @@ local function CreateUI()
     footSep:SetPoint("BOTTOMLEFT", 14, 56)
     footSep:SetPoint("BOTTOMRIGHT", -14, 56)
     footSep:SetTexture("Interface\\Buttons\\WHITE8X8")
-    footSep:SetVertexColor(0.22, 0.22, 0.26, 0.8)
+    footSep:SetVertexColor(unpack(COLOR_ACCENT), 0.5)
 
     RefreshList()
 end
