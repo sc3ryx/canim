@@ -117,16 +117,12 @@ function ns.PlayAnim(id)
     if not id then return end
     SendChatMessage(".cani t " .. id, "WHISPER", nil, UnitName("player"))
     ns.currentId = id
-    local entry = ns.FindAnim(id)
-    local title = entry and (" — " .. ns.ResolveName(entry)) or ""
-    ns.Print(("Отправлено: .cani t %d%s"):format(id, title))
     if ns.UpdateStatus then ns.UpdateStatus() end
 end
 
 function ns.StopAnim()
     SendChatMessage(".cani t 0", "WHISPER", nil, UnitName("player"))
     ns.currentId = nil
-    ns.Print("Канимация остановлена: .cani t 0")
     if ns.UpdateStatus then ns.UpdateStatus() end
 end
 
