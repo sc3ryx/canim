@@ -109,6 +109,25 @@ function ns.ToggleFavorite(id)
     end
 end
 
+function ns.IsRaceHidden(raceKey, id)
+    return CaniDB ~= nil
+        and CaniDB.RaceHidden ~= nil
+        and CaniDB.RaceHidden[raceKey] ~= nil
+        and CaniDB.RaceHidden[raceKey][id] == true
+end
+
+function ns.ToggleRaceHidden(raceKey, id)
+    if not CaniDB then return false end
+    CaniDB.RaceHidden = CaniDB.RaceHidden or {}
+    CaniDB.RaceHidden[raceKey] = CaniDB.RaceHidden[raceKey] or {}
+    if CaniDB.RaceHidden[raceKey][id] then
+        CaniDB.RaceHidden[raceKey][id] = nil
+        return false
+    end
+    CaniDB.RaceHidden[raceKey][id] = true
+    return true
+end
+
 function ns.ResolveName(entry, raceKey)
     if not entry then return "???" end
     raceKey = raceKey or "default"

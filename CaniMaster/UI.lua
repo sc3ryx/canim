@@ -12,7 +12,13 @@ local subcatButtons = {}
 local CHECK_FAV, ADD_FRAME, EDIT_FRAME, PROFILE_FRAME, INFO_FRAME
 
 local VISIBLE_ROWS = 13
+local MAX_ROWS = 14
 local ROW_HEIGHT = 28
+
+local TAB_ROW_H = 24
+local TAB_GAP_X = 6
+local TAB_GAP_Y = 5
+local TAB_PAD_X = 26
 
 local COLOR_TEXT = { 0.94, 0.94, 0.96 }
 local COLOR_DIM = { 0.55, 0.55, 0.58 }
@@ -142,6 +148,11 @@ local function FilterData()
                 ok = false
             end
         end
+        if ok and selectedRace ~= "all" then
+            if not item.fit or ns.IsRaceHidden(selectedRace, item.id) then
+                ok = false
+            end
+        end
         if ok then
             filteredData[#filteredData + 1] = item
         end
@@ -214,6 +225,17 @@ local function ShowRowTooltip(btn)
     if not item.fit then
         GameTooltip:AddLine("Задокументирована для другой расы — на вашей может выглядеть иначе или не сработать.", 1, 0.6, 0.4)
     end
+    if selectedRace == "all" then
+        local hiddenFor = {}
+        for _, r in ipairs(ns.RACES) do
+            if ns.IsRaceHidden(r.key, item.id) then
+                hiddenFor[#hiddenFor + 1] = r.name
+            end
+        end
+        if #hiddenFor > 0 then
+            GameTooltip:AddLine("Скрыта во вкладках: " .. table.concat(hiddenFor, ", "), 1, 0.5, 0.5)
+        end
+    end
     if item.custom then
         GameTooltip:AddLine("Пользовательская канимация", 0.4, 0.9, 0.8)
     end
@@ -239,7 +261,25 @@ local function ShowRowMenu(btn)
           func = function() EDIT_FRAME:Open(item.id, ResolveDisplayName(item.id, item.entry, "all")) end },
         { text = "Скопировать команду", notCheckable = true,
           func = function() ns.CopyAnimCommand(item.id) end },
-        { text = "|cffff4040Удалить из моих|r", notCheckable = true,
+    }
+    if selectedRace ~= "all" then
+        local race = ns.RaceByKey(selectedRace)
+        local raceName = race and race.name or selectedRace
+        if ns.IsRaceHidden(selectedRace, item.id) then
+            menu[#menu + 1] = { text = "|cff7ddf7eВернуть: работает на «" .. raceName .. "»|r", notCheckable = true,
+                func = function()
+                    ns.ToggleRaceHidden(selectedRace, item.id)
+                    RefreshList()
+                end }
+        else
+            menu[#menu + 1] = { text = "|cffff8080Скрыть: не работает на «" .. raceName .. "»|r", notCheckable = true,
+                func = function()
+                    ns.ToggleRaceHidden(selectedRace, item.id)
+                    RefreshList()
+                end }
+        end
+    end
+    menu[#menu + 1] = { text = "|cffff4040Удалить из моих|r", notCheckable = true,
           func = function()
               if item.custom then
                   CaniUserButtonsDB[item.id] = nil
@@ -248,13 +288,12 @@ local function ShowRowMenu(btn)
               end
           end },
         { text = "|cff888888Отмена|r", notCheckable = true, func = function() end },
-    }
     EasyMenu(menu, mainFrame.contextMenu, "cursor", 0, 0, "MENU")
 end
 
 local function CreateRowButtons(f, scroll)
     f.buttons = {}
-    for i = 1, VISIBLE_ROWS do
+    for i = 1, MAX_ROWS do
         local btn = CreateFrame("Button", nil, f)
         btn:SetSize(560, ROW_HEIGHT)
         btn:EnableMouse(true)
@@ -265,8 +304,9 @@ local function CreateRowButtons(f, scroll)
             btn:SetPoint("TOP", f.buttons[i - 1], "BOTTOM", 0, -1)
         end
         btn:SetNormalTexture("Interface\\Tooltips\\UI-Tooltip-Background")
-        btn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-        btn:GetHighlightTexture():SetAlpha(0.35)
+        btn:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
+        btn:GetHighlightTexture():SetVertexColor(0.65, 0.7, 0.85)
+        btn:GetHighlightTexture():SetAlpha(0.16)
 
         btn.chip = btn:CreateTexture(nil, "ARTWORK")
         btn.chip:SetSize(12, 12)
@@ -314,11 +354,12 @@ local function UpdateList()
     local scroll = mainFrame.scrollFrame
     local offset = FauxScrollFrame_GetOffset(scroll)
     local total = #filteredData
-    FauxScrollFrame_Update(scroll, total, VISIBLE_ROWS, ROW_HEIGHT + 1)
-    for i = 1, VISIBLE_ROWS do
-        local index = offset + i
+    local visible = math.max(6, math.min(MAX_ROWS, math.floor(scroll:GetHeight() / (ROW_HEIGHT + 1))))
+    FauxScrollFrame_Update(scroll, total, visible, ROW_HEIGHT + 1)
+    for i = 1, MAX_ROWS do
         local btn = mainFrame.buttons[i]
-        if index <= total then
+        local index = offset + i
+        if i <= visible and index <= total then
             local item = filteredData[index]
             btn.item = item
             btn.zebra = (index % 2 == 1)
@@ -344,6 +385,22 @@ local function UpdateList()
     end
 end
 
+local function ApplyTabVisual(tab, selected)
+    tab.selected = selected
+    if selected then
+        tab.bg:SetVertexColor(0.24, 0.19, 0.09, 0.95)
+        tab.border:SetVertexColor(0.85, 0.66, 0.24, 0.95)
+        tab.label:SetTextColor(1, 0.84, 0.3)
+    else
+        tab.bg:SetVertexColor(0.09, 0.09, 0.12, 0.9)
+        tab.border:SetVertexColor(0.26, 0.26, 0.31, 0.8)
+        tab.label:SetTextColor(0.78, 0.78, 0.82)
+    end
+    if tab.dot then
+        tab.dot:SetShown(tab.isPlayerRace)
+    end
+end
+
 local function BuildRaceTabs()
     local defs = { { key = "all", name = "Все расы" } }
     for _, r in ipairs(ns.RACES) do
@@ -353,38 +410,58 @@ local function BuildRaceTabs()
         tab:Hide()
     end
     table.wipe(raceTabs)
-    for i, def in ipairs(defs) do
-        local row = math.floor((i - 1) / 10)
-        local col = (i - 1) % 10
+    local playerKey = ns.GetPlayerRaceKey()
+    local left, right = 18, 862
+    local x, y = left, -56
+    local bottom = y - TAB_ROW_H
+    for _, def in ipairs(defs) do
         local tab = CreateFrame("Button", nil, mainFrame)
-        tab:SetSize(82, 32)
-        tab:SetPoint("TOPLEFT", 18 + col * 84, -54 - row * 30)
-        tab:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-Character-InactiveTab")
-        tab:SetHighlightTexture("Interface\\PaperDollInfoFrame\\UI-Character-Highlight")
-        tab:SetNormalFontObject("GameFontNormalSmall")
-        tab:SetText(def.name)
+        tab.border = tab:CreateTexture(nil, "BACKGROUND")
+        tab.border:SetTexture("Interface\\Buttons\\WHITE8X8")
+        tab.border:SetAllPoints()
+        tab.bg = tab:CreateTexture(nil, "BACKGROUND")
+        tab.bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+        tab.bg:SetPoint("TOPLEFT", 1, -1)
+        tab.bg:SetPoint("BOTTOMRIGHT", -1, 1)
+        tab.label = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        tab.label:SetPoint("CENTER")
+        tab.label:SetText(def.name)
+        local width = math.max(56, tab.label:GetStringWidth() + TAB_PAD_X)
+        tab:SetSize(width, TAB_ROW_H)
+        if x + width > right then
+            x = left
+            y = y - TAB_ROW_H - TAB_GAP_Y
+        end
+        tab:SetPoint("TOPLEFT", x, y)
+        bottom = y - TAB_ROW_H
+        x = x + width + TAB_GAP_X
+        tab:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
+        tab:GetHighlightTexture():SetVertexColor(0.65, 0.7, 0.85)
+        tab:GetHighlightTexture():SetAlpha(0.16)
+        tab.isPlayerRace = (def.key == playerKey)
+        if tab.isPlayerRace then
+            tab.dot = tab:CreateTexture(nil, "OVERLAY")
+            tab.dot:SetSize(5, 5)
+            tab.dot:SetPoint("RIGHT", -8, 0)
+            tab.dot:SetTexture("Interface\\Buttons\\WHITE8X8")
+            tab.dot:SetVertexColor(0.45, 0.75, 1)
+        end
         tab:SetScript("OnClick", function()
             selectedRace = def.key
             for _, t in ipairs(raceTabs) do
-                t:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-Character-InactiveTab")
-                t:GetFontString():SetTextColor(0.8, 0.8, 0.8)
+                ApplyTabVisual(t, t == tab)
             end
-            tab:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-Character-ActiveTab")
-            tab:GetFontString():SetTextColor(1, 0.84, 0.3)
+            mainFrame.scrollFrame:SetVerticalScroll(0)
             RefreshList()
         end)
-        if def.key == selectedRace then
-            tab:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-Character-ActiveTab")
-            tab:GetFontString():SetTextColor(1, 0.84, 0.3)
-        end
-        if def.key == ns.GetPlayerRaceKey() then
-            tab:GetFontString():SetTextColor(0.55, 1, 0.55)
-        end
+        ApplyTabVisual(tab, def.key == selectedRace)
         raceTabs[#raceTabs + 1] = tab
     end
+    return bottom
 end
 
-local function BuildSubcatButtons()
+local function BuildSubcatButtons(startY)
+    startY = startY or -138
     for _, btn in ipairs(subcatButtons) do
         btn:Hide()
     end
@@ -393,11 +470,12 @@ local function BuildSubcatButtons()
     for _, cat in ipairs(ns.SUBCATEGORIES) do
         local btn = CreateFrame("Button", nil, mainFrame)
         btn:SetSize(200, 28)
-        btn:SetPoint("TOPLEFT", 24, -138 - yOffset)
+        btn:SetPoint("TOPLEFT", 24, startY - yOffset)
         btn:EnableMouse(true)
         btn:SetNormalTexture("Interface\\Tooltips\\UI-Tooltip-Background")
-        btn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-        btn:GetHighlightTexture():SetAlpha(0.35)
+        btn:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
+        btn:GetHighlightTexture():SetVertexColor(0.65, 0.7, 0.85)
+        btn:GetHighlightTexture():SetAlpha(0.16)
         btn.bar = btn:CreateTexture(nil, "ARTWORK")
         btn.bar:SetSize(4, 20)
         btn.bar:SetPoint("LEFT", 6, 0)
@@ -883,8 +961,11 @@ local function CreateUI()
         ns._raceChosen = true
     end
 
-    BuildRaceTabs()
-    BuildSubcatButtons()
+    local tabsBottom = BuildRaceTabs()
+    subLabel:SetPoint("TOPLEFT", 24, tabsBottom - 12)
+    search:SetPoint("TOPRIGHT", -30, tabsBottom - 12)
+    BuildSubcatButtons(tabsBottom - 28)
+    scroll:SetPoint("TOPLEFT", 248, tabsBottom - 60)
     RefreshList()
 end
 
