@@ -78,7 +78,19 @@ end
 
 ns.ResolveDisplayName = ResolveDisplayName
 
+local dataVersion = 0
+local builtRace, builtVersion
+
+ns.InvalidateDataCache = function()
+    dataVersion = dataVersion + 1
+end
+
 local function BuildData()
+    if builtRace == selectedRace and builtVersion == dataVersion then
+        return
+    end
+    builtRace = selectedRace
+    builtVersion = dataVersion
     table.wipe(allData)
     local idSet = {}
     for id in pairs(ns.AnimDB) do
@@ -113,6 +125,7 @@ local function BuildData()
             name = name,
             custom = custom,
             fit = fit,
+            sortKey = name:lower(),
             searchKey = ns.LowerRuCached(name) .. " " .. id .. " " .. (entry and entry.note and ns.LowerRuCached(entry.note) or ""),
         }
     end
@@ -120,7 +133,7 @@ local function BuildData()
         if a.fit ~= b.fit then
             return a.fit
         end
-        return a.name:lower() < b.name:lower()
+        return a.sortKey < b.sortKey
     end)
 end
 
@@ -298,6 +311,7 @@ local function ShowRowMenu(btn)
               if item.custom then
                   CaniUserButtonsDB[item.id] = nil
                   ns.Print("Удалено: " .. item.id)
+                  ns.InvalidateDataCache()
                   RefreshList()
               end
           end },
@@ -485,8 +499,9 @@ local function BuildRaceTabs()
     table.wipe(raceTabs)
     local playerKey = ns.GetPlayerRaceKey()
     local left, right = 18, 862
-    local x, y = left, -56
-    local bottom = y - TAB_ROW_H
+    local availW = right - left
+
+    local tabs = {}
     for _, def in ipairs(defs) do
         local tab = CreateFrame("Button", nil, mainFrame)
         tab.border = tab:CreateTexture(nil, "BACKGROUND")
@@ -501,13 +516,6 @@ local function BuildRaceTabs()
         tab.label:SetText(def.name)
         local width = math.max(56, tab.label:GetStringWidth() + TAB_PAD_X)
         tab:SetSize(width, TAB_ROW_H)
-        if x + width > right then
-            x = left
-            y = y - TAB_ROW_H - TAB_GAP_Y
-        end
-        tab:SetPoint("TOPLEFT", x, y)
-        bottom = y - TAB_ROW_H
-        x = x + width + TAB_GAP_X
         tab:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
         tab:GetHighlightTexture():SetVertexColor(unpack(COLOR_ACCENT_SOFT))
         tab:GetHighlightTexture():SetAlpha(0.14)
@@ -539,8 +547,40 @@ local function BuildRaceTabs()
         end)
         ApplyTabVisual(tab, def.key == selectedRace)
         raceTabs[#raceTabs + 1] = tab
+        tabs[#tabs + 1] = tab
     end
-    return bottom
+
+    local rows = {}
+    local row, rowW = {}, 0
+    for i, tab in ipairs(tabs) do
+        local w = tab:GetWidth()
+        local add = row[1] and (TAB_GAP_X + w) or w
+        if row[1] and rowW + add > availW then
+            rows[#rows + 1] = row
+            row, rowW = {}, 0
+            add = w
+        end
+        row[#row + 1] = i
+        rowW = rowW + add
+    end
+    if row[1] then
+        rows[#rows + 1] = row
+    end
+
+    local y = -56
+    for _, rowIdx in ipairs(rows) do
+        local total = 0
+        for n, i in ipairs(rowIdx) do
+            total = total + tabs[i]:GetWidth() + (n > 1 and TAB_GAP_X or 0)
+        end
+        local px = left + math.floor((availW - total) / 2 + 0.5)
+        for _, i in ipairs(rowIdx) do
+            tabs[i]:SetPoint("TOPLEFT", px, y)
+            px = px + tabs[i]:GetWidth() + TAB_GAP_X
+        end
+        y = y - TAB_ROW_H - TAB_GAP_Y
+    end
+    return y + TAB_GAP_Y
 end
 
 local function BuildSubcatButtons(startY)
@@ -619,20 +659,22 @@ local function MakeOrnateFrame(name, width, height, title)
     ns.ApplyRoundedBackdrop(f, 0.97)
 
     local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    t:SetPoint("TOP", 0, -10)
+    t:SetPoint("TOP", 0, -14)
     t:SetText(title)
     t:SetTextColor(0.95, 0.72, 0.68)
     f.titleText = t
 
     local accent = f:CreateTexture(nil, "ARTWORK")
     accent:SetHeight(2)
-    accent:SetPoint("TOPLEFT", 12, -28)
-    accent:SetPoint("TOPRIGHT", -12, -28)
+    accent:SetPoint("TOPLEFT", 12, -32)
+    accent:SetPoint("TOPRIGHT", -12, -32)
     accent:SetTexture("Interface\\Buttons\\WHITE8X8")
     accent:SetGradientAlpha("HORIZONTAL", 0.62, 0.34, 0.30, 0.05, 0.62, 0.34, 0.30, 0.95)
 
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 0, -2)
+    close:SetPoint("TOPRIGHT", -8, -8)
+
+    ns.RegisterScaledFrame(f)
 
     return f
 end
@@ -716,6 +758,7 @@ local function CreateEditFrame()
         else
             CaniDB.AnimOverrides[ef.animID][race] = text
         end
+        ns.InvalidateDataCache()
         ef:Hide()
         RefreshList()
     end)
@@ -848,6 +891,7 @@ local function CreateAddFrame()
         CaniUserButtonsDB[id][race] = name
         CaniUserButtonsDB[id]["__cat"] = cat
         ns.Print(("Сохранено: %d → %s"):format(id, name))
+        ns.InvalidateDataCache()
         af:Hide()
         RefreshList()
     end)
@@ -867,7 +911,7 @@ local function CreateAddFrame()
 end
 
 local function CreateProfileFrame()
-    local pf = MakeOrnateFrame("CaniMasterProfileFrame", 480, 300, "Профиль: экспорт и импорт")
+    local pf = MakeOrnateFrame("CaniMasterProfileFrame", 480, 430, "Профиль, импорт и настройки")
 
     local exportLabel = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     exportLabel:SetPoint("TOPLEFT", 16, -32)
@@ -930,6 +974,59 @@ local function CreateProfileFrame()
         end
     end)
 
+    local sep2 = pf:CreateTexture(nil, "ARTWORK")
+    sep2:SetColorTexture(0.6, 0.55, 0.35, 0.4)
+    sep2:SetSize(420, 1)
+    sep2:SetPoint("TOPLEFT", 16, -206)
+
+    local legacyLabel = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    legacyLabel:SetPoint("TOPLEFT", 16, -216)
+    legacyLabel:SetJustifyH("LEFT")
+    legacyLabel:SetWidth(430)
+    legacyLabel:SetText("Импорт из CaniMaker 2000: откройте файл WTF\\Account\\<аккаунт>\\SavedVariables\\CaniMaker2000.lua (или старого аддона), скопируйте его содержимое и вставьте ниже. Перенесутся избранное, сохранённые канимации и переименования.")
+    legacyLabel:SetTextColor(0.8, 0.72, 0.70)
+
+    local legacyBox = CreateFrame("EditBox", "CaniMasterLegacyImportBox", pf, "InputBoxTemplate")
+    legacyBox:SetSize(420, 24)
+    legacyBox:SetPoint("TOPLEFT", 16, -280)
+    legacyBox:SetAutoFocus(false)
+    legacyBox:SetMaxLetters(0)
+    legacyBox:SetFontObject(ChatFontNormal)
+    legacyBox:SetTextInsets(6, 6, 4, 4)
+
+    local btnLegacy = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
+    btnLegacy:SetSize(180, 24)
+    btnLegacy:SetPoint("TOPLEFT", 16, -308)
+    btnLegacy:SetText("Импорт из CaniMaker 2000")
+    btnLegacy:SetScript("OnClick", function()
+        local code = legacyBox:GetText()
+        local ok, result = ns.ImportLegacySavedVars(code)
+        if ok then
+            legacyBox:SetText("")
+            ns.Print("Импорт из CaniMaker 2000 выполнен (" .. result .. ").")
+            RefreshList()
+        else
+            ns.Print("|cffff6060" .. (result or "Импорт не удался.") .. "|r")
+        end
+    end)
+
+    local scaleSlider = CreateFrame("Slider", "CaniMasterScaleSlider", pf, "OptionsSliderTemplate")
+    scaleSlider:SetSize(420, 20)
+    scaleSlider:SetPoint("TOPLEFT", 16, -352)
+    scaleSlider:SetMinMaxValues(0.6, 1.5)
+    scaleSlider:SetValueStep(0.05)
+    scaleSlider:SetObeyStepOnDrag(true)
+    scaleSlider.Text:SetText("Масштаб окна")
+    scaleSlider.Text:SetTextColor(0.95, 0.72, 0.68)
+    scaleSlider.Low:SetText("60%")
+    scaleSlider.High:SetText("150%")
+    scaleSlider:SetScript("OnValueChanged", function(_, value)
+        ns.SetUIScale(value)
+    end)
+    pf:HookScript("OnShow", function()
+        scaleSlider:SetValue(ns.GetUIScale())
+    end)
+
     local btnClose = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
     btnClose:SetSize(90, 24)
     btnClose:SetPoint("BOTTOMRIGHT", -16, 16)
@@ -976,8 +1073,8 @@ local function CreateUI()
 
     local header = f:CreateTexture(nil, "BACKGROUND", nil, 1)
     header:SetHeight(50)
-    header:SetPoint("TOPLEFT", 4, -4)
-    header:SetPoint("TOPRIGHT", -4, -4)
+    header:SetPoint("TOPLEFT", 8, -8)
+    header:SetPoint("TOPRIGHT", -8, -8)
     header:SetTexture("Interface\\Buttons\\WHITE8X8")
     header:SetGradientAlpha("VERTICAL", 0.14, 0.08, 0.08, 0.9, 0.055, 0.045, 0.05, 0)
 
@@ -1011,7 +1108,7 @@ local function CreateUI()
 
     local close = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
     close:SetSize(22, 22)
-    close:SetPoint("TOPRIGHT", -4, -4)
+    close:SetPoint("TOPRIGHT", -13, -13)
     close:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Buttons\\WHITE8X8",
@@ -1085,7 +1182,7 @@ local function CreateUI()
     scrollTrack:EnableMouse(true)
     scrollTrack:SetScript("OnMouseDown", function(self, button)
         local _, cy = GetCursorPosition()
-        cy = cy / UIParent:GetEffectiveScale()
+        cy = cy / self:GetEffectiveScale()
         local thumbCenter = scrollThumb:GetTop() - scrollThumb:GetHeight() / 2
         if cy > thumbCenter then
             ScrollByRows(VisibleRows())
@@ -1117,7 +1214,7 @@ local function CreateUI()
     scrollThumb:SetScript("OnUpdate", function(self)
         if not thumbDrag then return end
         local _, cy = GetCursorPosition()
-        cy = cy / UIParent:GetEffectiveScale()
+        cy = cy / scrollTrack:GetEffectiveScale()
         local top = scrollTrack:GetTop()
         local trackH = scrollTrack:GetHeight()
         local thumbH = self:GetHeight()
@@ -1166,6 +1263,7 @@ local function CreateUI()
     f.statusText = status
 
     mainFrame = f
+    ns.RegisterScaledFrame(f)
 
     EDIT_FRAME = CreateEditFrame()
     ADD_FRAME = CreateAddFrame()
