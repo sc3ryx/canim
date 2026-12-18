@@ -36,6 +36,48 @@ ns.RACES = {
 
 ns.AnimDB = {}
 
+function ns.AddAnim(id, name, cat, races, note)
+    id = tonumber(id)
+    if not id then
+        error("CaniMaster.AddAnim: неверный id: " .. tostring(id))
+    end
+    if not name or name == "" then
+        error("CaniMaster.AddAnim: пустое название у id " .. id)
+    end
+    local entry = ns.AnimDB[id]
+    if not entry then
+        entry = { id = id, cats = {}, raceNames = {} }
+        ns.AnimDB[id] = entry
+    end
+    local already = false
+    for _, c in ipairs(entry.cats) do
+        if c == cat then
+            already = true
+            break
+        end
+    end
+    if not already then
+        entry.cats[#entry.cats + 1] = cat
+    end
+    entry.name = entry.name or name
+    if races then
+        for _, r in ipairs(races) do
+            entry.raceNames[r] = name
+        end
+    end
+    if note then
+        entry.note = note
+    end
+    return entry
+end
+
+function ns.AddRaceName(id, raceKey, name)
+    local entry = ns.AnimDB[tonumber(id)]
+    if entry then
+        entry.raceNames[raceKey] = name
+    end
+end
+
 function ns.FindAnim(id)
     return ns.AnimDB[tonumber(id)]
 end

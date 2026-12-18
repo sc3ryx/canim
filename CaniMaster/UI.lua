@@ -510,6 +510,43 @@ local function ApplyTabVisual(tab, selected)
     end
 end
 
+local function LayoutRaceTabs()
+    local left = 18
+    local frameW = (mainFrame and mainFrame:GetWidth()) or 880
+    local availW = math.max(320, frameW - 36)
+    local rows = {}
+    local row, rowW = {}, 0
+    for i, tab in ipairs(raceTabs) do
+        local w = tab:GetWidth()
+        local add = row[1] and (TAB_GAP_X + w) or w
+        if row[1] and rowW + add > availW then
+            rows[#rows + 1] = row
+            row, rowW = {}, 0
+            add = w
+        end
+        row[#row + 1] = i
+        rowW = rowW + add
+    end
+    if row[1] then
+        rows[#rows + 1] = row
+    end
+
+    local y = -56
+    for _, rowIdx in ipairs(rows) do
+        local total = 0
+        for n, i in ipairs(rowIdx) do
+            total = total + raceTabs[i]:GetWidth() + (n > 1 and TAB_GAP_X or 0)
+        end
+        local px = left + math.floor((availW - total) / 2 + 0.5)
+        for _, i in ipairs(rowIdx) do
+            raceTabs[i]:SetPoint("TOPLEFT", px, y)
+            px = px + raceTabs[i]:GetWidth() + TAB_GAP_X
+        end
+        y = y - TAB_ROW_H - TAB_GAP_Y
+    end
+    return y + TAB_GAP_Y
+end
+
 local function BuildRaceTabs()
     local defs = { { key = "all", name = "Все расы" } }
     for _, r in ipairs(ns.RACES) do
@@ -520,10 +557,7 @@ local function BuildRaceTabs()
     end
     table.wipe(raceTabs)
     local playerKey = ns.GetPlayerRaceKey()
-    local left, right = 18, 862
-    local availW = right - left
 
-    local tabs = {}
     for _, def in ipairs(defs) do
         local tab = CreateFrame("Button", nil, mainFrame)
         tab.border = tab:CreateTexture(nil, "BACKGROUND")
@@ -569,40 +603,9 @@ local function BuildRaceTabs()
         end)
         ApplyTabVisual(tab, def.key == selectedRace)
         raceTabs[#raceTabs + 1] = tab
-        tabs[#tabs + 1] = tab
     end
 
-    local rows = {}
-    local row, rowW = {}, 0
-    for i, tab in ipairs(tabs) do
-        local w = tab:GetWidth()
-        local add = row[1] and (TAB_GAP_X + w) or w
-        if row[1] and rowW + add > availW then
-            rows[#rows + 1] = row
-            row, rowW = {}, 0
-            add = w
-        end
-        row[#row + 1] = i
-        rowW = rowW + add
-    end
-    if row[1] then
-        rows[#rows + 1] = row
-    end
-
-    local y = -56
-    for _, rowIdx in ipairs(rows) do
-        local total = 0
-        for n, i in ipairs(rowIdx) do
-            total = total + tabs[i]:GetWidth() + (n > 1 and TAB_GAP_X or 0)
-        end
-        local px = left + math.floor((availW - total) / 2 + 0.5)
-        for _, i in ipairs(rowIdx) do
-            tabs[i]:SetPoint("TOPLEFT", px, y)
-            px = px + tabs[i]:GetWidth() + TAB_GAP_X
-        end
-        y = y - TAB_ROW_H - TAB_GAP_Y
-    end
-    return y + TAB_GAP_Y
+    return LayoutRaceTabs()
 end
 
 local function BuildSubcatButtons(startY)
@@ -611,10 +614,12 @@ local function BuildSubcatButtons(startY)
         btn:Hide()
     end
     table.wipe(subcatButtons)
+    local availH = mainFrame:GetHeight() + startY - 66
+    local step = math.max(22, math.min(31, math.floor(availH / math.max(1, #ns.SUBCATEGORIES) + 0.5)))
     local yOffset = 0
     for _, cat in ipairs(ns.SUBCATEGORIES) do
         local btn = CreateFrame("Button", nil, mainFrame)
-        btn:SetSize(200, 28)
+        btn:SetSize(200, step - 3)
         btn:SetPoint("TOPLEFT", 24, startY - yOffset)
         btn:EnableMouse(true)
         btn:SetNormalTexture("Interface\\Buttons\\WHITE8X8")
@@ -622,7 +627,7 @@ local function BuildSubcatButtons(startY)
         btn:GetHighlightTexture():SetVertexColor(unpack(COLOR_ACCENT_SOFT))
         btn:GetHighlightTexture():SetAlpha(0.14)
         btn.bar = btn:CreateTexture(nil, "ARTWORK")
-        btn.bar:SetSize(4, 20)
+        btn.bar:SetSize(4, step - 9)
         btn.bar:SetPoint("LEFT", 6, 0)
         btn.bar:SetTexture("Interface\\Buttons\\WHITE8X8")
         btn.bar:SetVertexColor(unpack(cat.color))
@@ -661,7 +666,7 @@ local function BuildSubcatButtons(startY)
             btn.label:SetTextColor(unpack(COLOR_TEXT))
         end
         subcatButtons[#subcatButtons + 1] = btn
-        yOffset = yOffset + 31
+        yOffset = yOffset + step
     end
 end
 
@@ -1121,33 +1126,6 @@ local function MakeIconButton(parent, size, texture, tooltipTitle, tooltipText, 
     return btn
 end
 
-local ALPHA = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
-local ALPHA_ORD = {}
-do
-    local i = 1
-    for ch in ALPHA:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        ALPHA_ORD[ch] = i
-        i = i + 1
-    end
-end
-
-local INDEX_LETTERS = { "А", "Б", "В", "Г", "Д", "Е", "Ж", "З", "И", "Й", "К", "Л", "М",
-    "Н", "О", "П", "Р", "С", "Т", "У", "Ф", "Х", "Ц", "Ч", "Ш", "Щ", "Э", "Ю", "Я", "#" }
-
-local function NameOrdinal(name)
-    for ch in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        local low = ns.LowerRu(ch)
-        local ord = ALPHA_ORD[low]
-        if ord then
-            return ord
-        end
-        if low:match("^[%a0-9]") then
-            return 0
-        end
-    end
-    return 0
-end
-
 local function CreateUI()
     if mainFrame then return end
     local f = CreateFrame("Frame", "CaniMasterFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -1315,52 +1293,6 @@ local function CreateUI()
     f.ScrollByRows = ScrollByRows
     f.ScrollToTop = ScrollToTop
 
-    local indexFrame = CreateFrame("Frame", "CaniMasterAlphaIndex", f)
-    indexFrame:SetPoint("TOPLEFT", listFrame, "TOPLEFT", -18, 0)
-    indexFrame:SetPoint("BOTTOMLEFT", listFrame, "BOTTOMLEFT", -18, 0)
-    indexFrame:SetWidth(16)
-    local indexButtons = {}
-    for i, letter in ipairs(INDEX_LETTERS) do
-        local ib = CreateFrame("Button", nil, indexFrame)
-        ib.ord = ALPHA_ORD[ns.LowerRu(letter)] or 0
-        ib:SetText(letter)
-        ib:SetNormalFontObject("GameFontNormalSmall")
-        local lbl = ib:GetFontString()
-        lbl:SetTextColor(0.55, 0.46, 0.46)
-        ib:SetScript("OnEnter", function(self)
-            self:GetFontString():SetTextColor(unpack(COLOR_ACCENT_HI))
-        end)
-        ib:SetScript("OnLeave", function(self)
-            self:GetFontString():SetTextColor(0.55, 0.46, 0.46)
-        end)
-        ib:SetScript("OnClick", function(self)
-            local target
-            for idx, item in ipairs(filteredData) do
-                if NameOrdinal(item.name) >= self.ord then
-                    target = idx - 1
-                    break
-                end
-            end
-            if target then
-                scrollOffset = math.max(0, math.min(MaxOffset(), target))
-                UpdateList()
-            end
-        end)
-        indexButtons[i] = ib
-    end
-    local function LayoutIndex()
-        local h = indexFrame:GetHeight()
-        local n = #INDEX_LETTERS
-        local step = math.max(9, math.min(14, h / n))
-        for i, ib in ipairs(indexButtons) do
-            ib:SetSize(16, step)
-            ib:ClearAllPoints()
-            ib:SetPoint("TOP", indexFrame, "TOP", 0, -(i - 1) * step)
-        end
-    end
-    indexFrame:SetScript("OnSizeChanged", LayoutIndex)
-    LayoutIndex()
-
     CHECK_FAV = ns.CreateStyledButton(f, 150, 24, "Только избранное")
     CHECK_FAV:SetPoint("BOTTOMLEFT", 24, 20)
     CHECK_FAV:SetBackdropColor(RGBA(COLOR_TAB, 0.95))
@@ -1489,6 +1421,25 @@ local function CreateUI()
     side:SetPoint("BOTTOMLEFT", 14, 58)
     side:SetWidth(220)
     side:SetFrameLevel(1)
+
+    local relayoutTimer
+    f:HookScript("OnSizeChanged", function()
+        if relayoutTimer then
+            relayoutTimer:Cancel()
+        end
+        relayoutTimer = C_Timer.NewTimer(0.08, function()
+            relayoutTimer = nil
+            local tabsBottom = LayoutRaceTabs()
+            subLabel:SetPoint("TOPLEFT", 24, tabsBottom - 12)
+            search:SetPoint("TOPRIGHT", -30, tabsBottom - 12)
+            BuildSubcatButtons(tabsBottom - 28)
+            listFrame:SetPoint("TOPLEFT", 252, tabsBottom - 60)
+            side:SetPoint("TOPLEFT", 14, tabsBottom - 4)
+            if mainFrame and mainFrame.UpdateList then
+                mainFrame.UpdateList()
+            end
+        end)
+    end)
 
     RefreshList()
 end
