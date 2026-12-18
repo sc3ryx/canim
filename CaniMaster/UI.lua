@@ -344,9 +344,10 @@ local function CreateRowButtons(f, scroll)
     f.buttons = {}
     for i = 1, MAX_ROWS do
         local btn = CreateFrame("Button", nil, f)
-        btn:SetSize(560, ROW_HEIGHT)
+        btn:SetHeight(ROW_HEIGHT)
         btn:EnableMouse(true)
         btn:SetPoint("LEFT", scroll, "LEFT", 4, 0)
+        btn:SetPoint("RIGHT", scroll, "RIGHT", -6, 0)
         if i == 1 then
             btn:SetPoint("TOP", scroll, "TOP", 0, -2)
         else
@@ -1005,8 +1006,16 @@ local function CreateProfileFrame()
     return pf
 end
 
+local function ApplyListFontSize(size)
+    if not mainFrame or not mainFrame.buttons then return end
+    for _, btn in ipairs(mainFrame.buttons) do
+        btn.label:SetFont(STANDARD_TEXT_FONT, size, "")
+        btn.idLabel:SetFont(STANDARD_TEXT_FONT, math.max(9, size - 2), "")
+    end
+end
+
 local function CreateScaleFrame()
-    local sf = MakeOrnateFrame("CaniMasterScaleFrame", 300, 150, "Масштаб окна")
+    local sf = MakeOrnateFrame("CaniMasterScaleFrame", 300, 210, "Масштаб окна")
 
     local percent = sf:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     percent:SetPoint("TOP", 0, -40)
@@ -1026,6 +1035,38 @@ local function CreateScaleFrame()
         percent:SetText(math.floor(scale * 100 + 0.5) .. "%")
     end)
 
+    local alphaSlider = CreateFrame("Slider", "CaniMasterAlphaSlider", sf, "OptionsSliderTemplate")
+    alphaSlider:SetSize(240, 20)
+    alphaSlider:SetPoint("TOPLEFT", 30, -100)
+    alphaSlider:SetMinMaxValues(0.5, 1)
+    alphaSlider:SetValueStep(0.05)
+    alphaSlider:SetObeyStepOnDrag(true)
+    alphaSlider.Low:SetText("50%")
+    alphaSlider.High:SetText("100%")
+    alphaSlider:SetScript("OnValueChanged", function(_, value)
+        value = math.floor(value * 20 + 0.5) / 20
+        ns.Settings().frameAlpha = value
+        alphaSlider.Text:SetText("Прозрачность окна: " .. math.floor(value * 100 + 0.5) .. "%")
+        if mainFrame then
+            mainFrame:SetBackdropColor(0.05, 0.045, 0.05, value)
+        end
+    end)
+
+    local fontSlider = CreateFrame("Slider", "CaniMasterFontSlider", sf, "OptionsSliderTemplate")
+    fontSlider:SetSize(240, 20)
+    fontSlider:SetPoint("TOPLEFT", 30, -140)
+    fontSlider:SetMinMaxValues(10, 16)
+    fontSlider:SetValueStep(1)
+    fontSlider:SetObeyStepOnDrag(true)
+    fontSlider.Low:SetText("10")
+    fontSlider.High:SetText("16")
+    fontSlider:SetScript("OnValueChanged", function(_, value)
+        local size = math.floor(value + 0.5)
+        ns.Settings().listFontSize = size
+        fontSlider.Text:SetText("Шрифт списка: " .. size)
+        ApplyListFontSize(size)
+    end)
+
     local btnReset = ns.CreateStyledButton(sf, 80, 22, "100%")
     btnReset:SetPoint("BOTTOMLEFT", 20, 14)
     btnReset:SetScript("OnClick", function()
@@ -1039,6 +1080,9 @@ local function CreateScaleFrame()
     sf:HookScript("OnShow", function()
         slider:SetValue(ns.GetUIScale())
         percent:SetText(math.floor(ns.GetUIScale() * 100 + 0.5) .. "%")
+        local st = ns.Settings()
+        alphaSlider:SetValue(st.frameAlpha or 0.97)
+        fontSlider:SetValue(st.listFontSize or 12)
     end)
 
     return sf
@@ -1077,6 +1121,33 @@ local function MakeIconButton(parent, size, texture, tooltipTitle, tooltipText, 
     return btn
 end
 
+local ALPHA = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+local ALPHA_ORD = {}
+do
+    local i = 1
+    for ch in ALPHA:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        ALPHA_ORD[ch] = i
+        i = i + 1
+    end
+end
+
+local INDEX_LETTERS = { "А", "Б", "В", "Г", "Д", "Е", "Ж", "З", "И", "Й", "К", "Л", "М",
+    "Н", "О", "П", "Р", "С", "Т", "У", "Ф", "Х", "Ц", "Ч", "Ш", "Щ", "Э", "Ю", "Я", "#" }
+
+local function NameOrdinal(name)
+    for ch in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        local low = ns.LowerRu(ch)
+        local ord = ALPHA_ORD[low]
+        if ord then
+            return ord
+        end
+        if low:match("^[%a0-9]") then
+            return 0
+        end
+    end
+    return 0
+end
+
 local function CreateUI()
     if mainFrame then return end
     local f = CreateFrame("Frame", "CaniMasterFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -1091,6 +1162,15 @@ local function CreateUI()
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     ns.ApplyRoundedBackdrop(f, 0.97)
+    do
+        local st = ns.Settings()
+        f:SetBackdropColor(0.05, 0.045, 0.05, st.frameAlpha or 0.97)
+        if st.windowWidth and st.windowHeight then
+            f:SetSize(st.windowWidth, st.windowHeight)
+        end
+    end
+    f:SetResizable(true)
+    f:SetMinResize(720, 460)
     tinsert(UISpecialFrames, "CaniMasterFrame")
 
     local header = f:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -1235,6 +1315,52 @@ local function CreateUI()
     f.ScrollByRows = ScrollByRows
     f.ScrollToTop = ScrollToTop
 
+    local indexFrame = CreateFrame("Frame", "CaniMasterAlphaIndex", f)
+    indexFrame:SetPoint("TOPLEFT", listFrame, "TOPLEFT", -18, 0)
+    indexFrame:SetPoint("BOTTOMLEFT", listFrame, "BOTTOMLEFT", -18, 0)
+    indexFrame:SetWidth(16)
+    local indexButtons = {}
+    for i, letter in ipairs(INDEX_LETTERS) do
+        local ib = CreateFrame("Button", nil, indexFrame)
+        ib.ord = ALPHA_ORD[ns.LowerRu(letter)] or 0
+        ib:SetText(letter)
+        ib:SetNormalFontObject("GameFontNormalSmall")
+        local lbl = ib:GetFontString()
+        lbl:SetTextColor(0.55, 0.46, 0.46)
+        ib:SetScript("OnEnter", function(self)
+            self:GetFontString():SetTextColor(unpack(COLOR_ACCENT_HI))
+        end)
+        ib:SetScript("OnLeave", function(self)
+            self:GetFontString():SetTextColor(0.55, 0.46, 0.46)
+        end)
+        ib:SetScript("OnClick", function(self)
+            local target
+            for idx, item in ipairs(filteredData) do
+                if NameOrdinal(item.name) >= self.ord then
+                    target = idx - 1
+                    break
+                end
+            end
+            if target then
+                scrollOffset = math.max(0, math.min(MaxOffset(), target))
+                UpdateList()
+            end
+        end)
+        indexButtons[i] = ib
+    end
+    local function LayoutIndex()
+        local h = indexFrame:GetHeight()
+        local n = #INDEX_LETTERS
+        local step = math.max(9, math.min(14, h / n))
+        for i, ib in ipairs(indexButtons) do
+            ib:SetSize(16, step)
+            ib:ClearAllPoints()
+            ib:SetPoint("TOP", indexFrame, "TOP", 0, -(i - 1) * step)
+        end
+    end
+    indexFrame:SetScript("OnSizeChanged", LayoutIndex)
+    LayoutIndex()
+
     CHECK_FAV = ns.CreateStyledButton(f, 150, 24, "Только избранное")
     CHECK_FAV:SetPoint("BOTTOMLEFT", 24, 20)
     CHECK_FAV:SetBackdropColor(RGBA(COLOR_TAB, 0.95))
@@ -1293,6 +1419,36 @@ local function CreateUI()
 
     mainFrame = f
     ns.RegisterScaledFrame(f)
+
+    local grip = CreateFrame("Button", "CaniMasterResizeGrip", f)
+    grip:SetSize(18, 18)
+    grip:SetPoint("BOTTOMRIGHT", -3, 3)
+    grip:SetFrameLevel(f:GetFrameLevel() + 10)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("Изменить размер окна", 1, 0.84, 0.3)
+        GameTooltip:AddLine("Потяните за угол. Размер запоминается.", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    grip:SetScript("OnMouseDown", function()
+        f:StartSizing("BOTTOMRIGHT")
+    end)
+    grip:SetScript("OnMouseUp", function()
+        f:StopMovingOrSizing()
+        local st = ns.Settings()
+        st.windowWidth = math.floor(f:GetWidth() + 0.5)
+        st.windowHeight = math.floor(f:GetHeight() + 0.5)
+        if f.UpdateList then
+            f.UpdateList()
+        end
+    end)
+
+    ApplyListFontSize(ns.Settings().listFontSize or 12)
 
     ns.OnAnimPlayed = function()
         if mainFrame and mainFrame.UpdateList then
