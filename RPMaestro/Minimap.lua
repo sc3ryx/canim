@@ -4,7 +4,7 @@ local button
 
 local function UpdatePosition()
     local angle = ns.Settings().minimapAngle or 210
-    local x, y = math.cos(math.rad(angle)) * 92, math.sin(math.rad(angle)) * 92
+    local x, y = math.cos(math.rad(angle)) * 98, math.sin(math.rad(angle)) * 98
     button:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end
 
@@ -14,7 +14,7 @@ local function DragUpdate()
     local scale = Minimap:GetEffectiveScale()
     cx, cy = cx / scale, cy / scale
     local angle = math.deg(math.atan2(cy - my, cx - mx))
-    local x, y = math.cos(math.rad(angle)) * 92, math.sin(math.rad(angle)) * 92
+    local x, y = math.cos(math.rad(angle)) * 98, math.sin(math.rad(angle)) * 98
     button:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end
 
@@ -41,10 +41,15 @@ function ns.InitMinimap()
     button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
     local bg = button:CreateTexture(nil, "BACKGROUND")
-    bg:SetSize(20, 20)
+    bg:SetSize(30, 30)
     bg:SetPoint("CENTER")
-    bg:SetTexture("Interface\\Icons\\INV_Misc_Drum_01")
-    bg:SetTexCoord(0.1, 0.9, 0.1, 0.9)
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(14, 14)
+    icon:SetPoint("CENTER")
+    icon:SetTexture("Interface\\Buttons\\WHITE8X8")
+    icon:SetVertexColor(1, 0.82, 0.25)
 
     local ring = button:CreateTexture(nil, "OVERLAY")
     ring:SetSize(54, 54)
