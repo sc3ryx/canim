@@ -254,7 +254,7 @@ for kit in sorted(segs):
         emote_named += 1
     elif primary in npc_anims:
         ru = 'NPC: ' + translate(names.get(primary, str(primary)))
-        cat = 'npc'
+        cat = category(names.get(primary, str(primary)))
         note_parts.append('замена анимации у NPC (AnimReplacement)')
         npc_named += 1
 
