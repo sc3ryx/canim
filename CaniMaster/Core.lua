@@ -11,6 +11,8 @@ ns.currentId = nil
 local defaults = {
     minimapAngle = 210,
     uiScale = 1,
+    frameAlpha = 0.97,
+    listFontSize = 12,
 }
 
 local loadedFrame = CreateFrame("Frame")
