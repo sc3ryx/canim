@@ -59,11 +59,11 @@ function ns.CreateInfoFrame()
     inf:Hide()
     inf:SetBackdrop({
         bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 },
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 10,
+        insets = { left = 4, right = 4, top = 4, bottom = 4 },
     })
-    inf:SetBackdropColor(0.05, 0.055, 0.07, 0.97)
+    inf:SetBackdropColor(0.05, 0.045, 0.05, 0.97)
     inf:SetBackdropBorderColor(0.62, 0.34, 0.30, 0.9)
 
     local title = inf:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
