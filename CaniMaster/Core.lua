@@ -11,7 +11,6 @@ ns.currentId = nil
 local defaults = {
     minimapAngle = 210,
     uiScale = 1,
-    standCommand = ".mod standstate %d",
 }
 
 local loadedFrame = CreateFrame("Frame")
@@ -26,9 +25,6 @@ loadedFrame:SetScript("OnEvent", function(_, event, arg1)
             if CaniDB.settings[k] == nil then
                 CaniDB.settings[k] = v
             end
-        end
-        if CaniDB.settings.standCommand == ".mod standstate [%d]" then
-            CaniDB.settings.standCommand = defaults.standCommand
         end
         CaniDB.Favorites = CaniDB.Favorites or {}
         for id, v in pairs(CaniCharDB) do
@@ -263,31 +259,6 @@ function ns.StopAnim()
     if ns.OnAnimPlayed then ns.OnAnimPlayed() end
 end
 
-function ns.StandCommand(id)
-    local tpl = ns.Settings().standCommand or ".mod standstate [%d]"
-    return tpl:format(tonumber(id) or 0)
-end
-
-function ns.PlayStand(id)
-    id = tonumber(id)
-    if not id then return end
-    local cmd = ns.StandCommand(id)
-    local editBox = ChatFrame1EditBox
-    if editBox then
-        editBox:SetText(cmd)
-        ChatEdit_SendText(editBox)
-    else
-        SendChatMessage(cmd, "SAY", nil, nil)
-    end
-    ns.currentStand = id
-    if ns.UpdateStatus then ns.UpdateStatus() end
-    if ns.OnAnimPlayed then ns.OnAnimPlayed() end
-end
-
-function ns.CopyStandCommand(id)
-    ChatFrame_OpenChat(ns.StandCommand(id), DEFAULT_CHAT_FRAME)
-end
-
 function ns.CopyAnimCommand(id)
     ChatFrame_OpenChat(".cani t " .. id, DEFAULT_CHAT_FRAME)
 end
@@ -304,14 +275,7 @@ SlashCmdList.CANIMASTER = function(msg)
     local cmd, rest = msg:match("^(%S*)%s*(.-)$")
     cmd = LowerRu(cmd)
     if cmd == "help" or cmd == "помощь" then
-        ns.Print("Команды: /cani — открыть библиотеку, /cani <id> — проиграть анимацию, /cani st <id> — поза .mod standstate, /cani scale 0.8 — масштаб окна (0.6–1.5). Чтобы снять анимацию, нажмите её же ещё раз.")
-    elseif cmd == "st" or cmd == "поза" then
-        local v = tonumber(rest)
-        if v then
-            ns.PlayStand(v)
-        else
-            ns.Print("Использование: /cani st <id> — проиграть позу через .mod standstate.")
-        end
+        ns.Print("Команды: /cani — открыть библиотеку, /cani <id> — проиграть анимацию, /cani scale 0.8 — масштаб окна (0.6–1.5). Чтобы снять анимацию, нажмите её же ещё раз.")
     elseif cmd == "scale" or cmd == "масштаб" then
         local v = tonumber(rest)
         if v then

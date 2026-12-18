@@ -8,7 +8,6 @@ ns.SUBCATEGORIES = {
     { id = "dance",   name = "Танцы",         color = { 1.00, 0.60, 0.20 } },
     { id = "emotes",  name = "Эмоции и жесты", color = { 0.95, 0.50, 0.65 } },
     { id = "social",  name = "Социальные",    color = { 0.90, 0.75, 0.35 } },
-    { id = "stand",   name = "Позы (.mod st)", color = { 0.40, 0.80, 0.90 } },
     { id = "misc",    name = "Разное",        color = { 0.65, 0.65, 0.70 } },
     { id = "mine",    name = "Мои канимации", color = { 0.30, 0.85, 0.75 } },
     { id = "favorites", name = "Избранные",   color = { 1.00, 0.84, 0.30 } },
@@ -36,76 +35,6 @@ ns.RACES = {
 }
 
 ns.AnimDB = {}
-
-ns.StandDB = {}
-
-function ns.AddStandState(id, name, eng)
-    id = tonumber(id)
-    if not id then
-        error("CaniMaster.AddStandState: неверный id: " .. tostring(id))
-    end
-    if not name or name == "" then
-        error("CaniMaster.AddStandState: пустое название у id " .. id)
-    end
-    ns.StandDB[id] = { id = id, name = name, eng = eng or "" }
-    return ns.StandDB[id]
-end
-
-function ns.ResolveStandName(id)
-    local override = CaniDB and CaniDB.StandOverrides and CaniDB.StandOverrides[id]
-    if override then
-        return override
-    end
-    local st = ns.StandDB[id]
-    return st and st.name or ("Поза " .. id)
-end
-
-local raceKeySet = {}
-for _, r in ipairs(ns.RACES) do
-    raceKeySet[r.key] = true
-end
-
-function ns.AddAnim(id, name, cat, races, note)
-    id = tonumber(id)
-    if not id then
-        error("CaniMaster.AddAnim: неверный id: " .. tostring(id))
-    end
-    if not name or name == "" then
-        error("CaniMaster.AddAnim: пустое название у id " .. id)
-    end
-    local entry = ns.AnimDB[id]
-    if not entry then
-        entry = { id = id, cats = {}, raceNames = {} }
-        ns.AnimDB[id] = entry
-    end
-    local already = false
-    for _, c in ipairs(entry.cats) do
-        if c == cat then
-            already = true
-            break
-        end
-    end
-    if not already then
-        entry.cats[#entry.cats + 1] = cat
-    end
-    entry.name = entry.name or name
-    if races then
-        for _, r in ipairs(races) do
-            entry.raceNames[r] = name
-        end
-    end
-    if note then
-        entry.note = note
-    end
-    return entry
-end
-
-function ns.AddRaceName(id, raceKey, name)
-    local entry = ns.AnimDB[tonumber(id)]
-    if entry then
-        entry.raceNames[raceKey] = name
-    end
-end
 
 function ns.FindAnim(id)
     return ns.AnimDB[tonumber(id)]

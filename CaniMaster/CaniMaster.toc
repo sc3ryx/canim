@@ -13,7 +13,6 @@
 Core.lua
 Data.lua
 Data_full.lua
-Data_stand.lua
 Info.lua
 UI.lua
 Minimap.lua
