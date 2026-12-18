@@ -4,7 +4,7 @@ local button
 
 local function UpdatePosition()
     local angle = ns.Settings().minimapAngle or 210
-    local x, y = math.cos(math.rad(angle)) * 80, math.sin(math.rad(angle)) * 80
+    local x, y = math.cos(math.rad(angle)) * 92, math.sin(math.rad(angle)) * 92
     button:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end
 
@@ -14,7 +14,7 @@ local function DragUpdate()
     local scale = Minimap:GetEffectiveScale()
     cx, cy = cx / scale, cy / scale
     local angle = math.deg(math.atan2(cy - my, cx - mx))
-    local x, y = math.cos(math.rad(angle)) * 80, math.sin(math.rad(angle)) * 80
+    local x, y = math.cos(math.rad(angle)) * 92, math.sin(math.rad(angle)) * 92
     button:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end
 

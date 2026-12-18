@@ -3,7 +3,7 @@
 ## Notes: Music console for RP game masters: broadcast categorized music to your raid.
 ## Notes-ruRU: Музыкальный пульт для игровых мастеров: включает музыку по категориям для всего рейда.
 ## Author: sc3ryx
-## Version: 0.1.0
+## Version: 0.2.0
 ## X-Category: Roleplay
 ## SavedVariables: RPMaestroDB
 
