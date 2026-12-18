@@ -69,10 +69,9 @@ function ns.CreateInfoFrame()
     accent:SetPoint("TOPLEFT", 12, -32)
     accent:SetPoint("TOPRIGHT", -12, -32)
     accent:SetTexture("Interface\\Buttons\\WHITE8X8")
-    accent:SetVertexColor(0.62, 0.34, 0.30, 0.75)
+    accent:SetGradientAlpha("HORIZONTAL", 0.62, 0.34, 0.30, 0.05, 0.62, 0.34, 0.30, 0.95)
 
-    local close = CreateFrame("Button", nil, inf, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -8, -8)
+    ns.CreateStyledCloseButton(inf)
 
     local scroll = CreateFrame("ScrollFrame", "CaniMasterInfoScroll", inf, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 16, -40)

@@ -199,6 +199,21 @@ end
 
 ns.UpdateStatus = UpdateStatus
 
+local function UpdateFavVisual()
+    if not CHECK_FAV then return end
+    if favoritesOnly then
+        CHECK_FAV:SetBackdropColor(unpack(COLOR_ROW_SEL))
+        CHECK_FAV:SetBackdropBorderColor(0.72, 0.42, 0.38, 1)
+        CHECK_FAV.dot:Show()
+        CHECK_FAV.label:SetTextColor(unpack(COLOR_ACCENT_HI))
+    else
+        CHECK_FAV:SetBackdropColor(RGBA(COLOR_TAB, 0.95))
+        CHECK_FAV:SetBackdropBorderColor(RGBA(COLOR_TAB_BORDER, 0.9))
+        CHECK_FAV.dot:Hide()
+        CHECK_FAV.label:SetTextColor(unpack(COLOR_TEXT))
+    end
+end
+
 local function RefreshList()
     BuildData()
     FilterData()
@@ -210,7 +225,7 @@ end
 
 ns.RefreshUI = function()
     if not mainFrame then return end
-    CHECK_FAV:SetChecked(favoritesOnly)
+    UpdateFavVisual()
     RefreshList()
 end
 
@@ -222,6 +237,11 @@ end
 local function MarkNormalRow(btn)
     local item = btn.item
     if not item then return end
+    if ns.currentId == item.id then
+        btn:GetNormalTexture():SetVertexColor(unpack(COLOR_ROW_SEL))
+        btn.label:SetTextColor(unpack(COLOR_ACCENT_HI))
+        return
+    end
     btn:GetNormalTexture():SetVertexColor(unpack(btn.zebra and COLOR_ROW or COLOR_ROW_ALT))
     if item.fit then
         btn.label:SetTextColor(unpack(COLOR_TEXT))
@@ -671,8 +691,7 @@ local function MakeOrnateFrame(name, width, height, title)
     accent:SetTexture("Interface\\Buttons\\WHITE8X8")
     accent:SetGradientAlpha("HORIZONTAL", 0.62, 0.34, 0.30, 0.05, 0.62, 0.34, 0.30, 0.95)
 
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -8, -8)
+    ns.CreateStyledCloseButton(f)
 
     ns.RegisterScaledFrame(f)
 
@@ -717,33 +736,25 @@ local function CreateEditFrame()
         end
     end)
 
-    local edit = CreateFrame("EditBox", nil, ef, "InputBoxTemplate")
-    edit:SetSize(340, 24)
-    edit:SetPoint("TOPLEFT", 16, -100)
-    edit:SetAutoFocus(false)
+    local edit = ns.CreateStyledEditBox(ef, 340, 26)
+    edit:SetPoint("TOPLEFT", 16, -106)
     edit:SetMaxLetters(80)
     ef.editBox = edit
 
-    local btnReset = CreateFrame("Button", nil, ef, "UIPanelButtonTemplate")
-    btnReset:SetSize(90, 24)
+    local btnReset = ns.CreateStyledButton(ef, 90, 24, "Сброс")
     btnReset:SetPoint("BOTTOMLEFT", 16, 16)
-    btnReset:SetText("Сброс")
     btnReset:SetScript("OnClick", function()
         if ef.originalDesc then
             ef.editBox:SetText(ef.originalDesc)
         end
     end)
 
-    local btnCancel = CreateFrame("Button", nil, ef, "UIPanelButtonTemplate")
-    btnCancel:SetSize(90, 24)
+    local btnCancel = ns.CreateStyledButton(ef, 90, 24, "Отмена")
     btnCancel:SetPoint("BOTTOM", 0, 16)
-    btnCancel:SetText("Отмена")
     btnCancel:SetScript("OnClick", function() ef:Hide() end)
 
-    local btnSave = CreateFrame("Button", nil, ef, "UIPanelButtonTemplate")
-    btnSave:SetSize(90, 24)
+    local btnSave = ns.CreateStyledButton(ef, 90, 24, "Сохранить")
     btnSave:SetPoint("BOTTOMRIGHT", -16, 16)
-    btnSave:SetText("Сохранить")
     btnSave:SetScript("OnClick", function()
         if not ef.animID then return end
         local race = UIDropDownMenu_GetSelectedValue(raceDropdown) or "default"
@@ -781,22 +792,20 @@ local function CreateAddFrame()
     local af = MakeOrnateFrame("CaniMasterAddFrame", 400, 260, "Добавить канимацию")
 
     local idLabel = af:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    idLabel:SetPoint("TOPLEFT", 16, -32)
-    idLabel:SetText("ID анимации (например, из .cani t):")
+    idLabel:SetPoint("TOPLEFT", 16, -46)
+    idLabel:SetText("ID анимации:")
 
-    local idBox = CreateFrame("EditBox", nil, af, "InputBoxTemplate")
-    idBox:SetSize(160, 24)
-    idBox:SetPoint("TOPLEFT", 16, -52)
-    idBox:SetAutoFocus(false)
+    local idBox = ns.CreateStyledEditBox(af, 150, 26)
+    idBox:SetPoint("TOPLEFT", 16, -64)
     idBox:SetNumeric(true)
     idBox:SetMaxLetters(10)
 
     local raceLabel = af:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    raceLabel:SetPoint("TOPLEFT", 200, -32)
+    raceLabel:SetPoint("TOPLEFT", 200, -46)
     raceLabel:SetText("Раса:")
 
     local raceDropdown = CreateFrame("Frame", "CaniMasterAddRaceDropdown", af, "UIDropDownMenuTemplate")
-    raceDropdown:SetPoint("TOPLEFT", 196, -46)
+    raceDropdown:SetPoint("TOPLEFT", 196, -56)
     UIDropDownMenu_SetWidth(raceDropdown, 150)
     UIDropDownMenu_SetText(raceDropdown, "default")
 
@@ -819,12 +828,12 @@ local function CreateAddFrame()
     end)
 
     local catLabel = af:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    catLabel:SetPoint("TOPLEFT", 16, -86)
+    catLabel:SetPoint("TOPLEFT", 16, -102)
     catLabel:SetText("Категория:")
 
     local catDropdown = CreateFrame("Frame", "CaniMasterAddCatDropdown", af, "UIDropDownMenuTemplate")
-    catDropdown:SetPoint("TOPLEFT", 96, -92)
-    UIDropDownMenu_SetWidth(catDropdown, 200)
+    catDropdown:SetPoint("TOPLEFT", 96, -108)
+    UIDropDownMenu_SetWidth(catDropdown, 220)
     local defaultCat = ns.SUBCATEGORIES[1]
     UIDropDownMenu_SetText(catDropdown, defaultCat.name)
 
@@ -844,25 +853,19 @@ local function CreateAddFrame()
     end)
 
     local nameLabel = af:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    nameLabel:SetPoint("TOPLEFT", 16, -132)
+    nameLabel:SetPoint("TOPLEFT", 16, -148)
     nameLabel:SetText("Название:")
 
-    local nameBox = CreateFrame("EditBox", nil, af, "InputBoxTemplate")
-    nameBox:SetSize(340, 24)
-    nameBox:SetPoint("TOPLEFT", 16, -148)
-    nameBox:SetAutoFocus(false)
+    local nameBox = ns.CreateStyledEditBox(af, 340, 26)
+    nameBox:SetPoint("TOPLEFT", 16, -166)
     nameBox:SetMaxLetters(80)
 
-    local btnCancel = CreateFrame("Button", nil, af, "UIPanelButtonTemplate")
-    btnCancel:SetSize(90, 24)
+    local btnCancel = ns.CreateStyledButton(af, 90, 24, "Отмена")
     btnCancel:SetPoint("BOTTOMLEFT", 16, 16)
-    btnCancel:SetText("Отмена")
     btnCancel:SetScript("OnClick", function() af:Hide() end)
 
-    local btnTest = CreateFrame("Button", nil, af, "UIPanelButtonTemplate")
-    btnTest:SetSize(90, 24)
+    local btnTest = ns.CreateStyledButton(af, 90, 24, "Проверить")
     btnTest:SetPoint("BOTTOM", 0, 16)
-    btnTest:SetText("Проверить")
     btnTest:SetScript("OnClick", function()
         local id = tonumber(idBox:GetText())
         if id then
@@ -870,10 +873,8 @@ local function CreateAddFrame()
         end
     end)
 
-    local btnSave = CreateFrame("Button", nil, af, "UIPanelButtonTemplate")
-    btnSave:SetSize(90, 24)
+    local btnSave = ns.CreateStyledButton(af, 90, 24, "Сохранить")
     btnSave:SetPoint("BOTTOMRIGHT", -16, 16)
-    btnSave:SetText("Сохранить")
     btnSave:SetScript("OnClick", function()
         local id = tonumber(idBox:GetText())
         local name = nameBox:GetText():gsub("^%s+", ""):gsub("%s+$", "")
@@ -917,18 +918,13 @@ local function CreateProfileFrame()
     exportLabel:SetPoint("TOPLEFT", 16, -32)
     exportLabel:SetText("Ваш код (переименования + мои канимации):")
 
-    local exportBox = CreateFrame("EditBox", nil, pf, "InputBoxTemplate")
-    exportBox:SetSize(420, 24)
-    exportBox:SetPoint("TOPLEFT", 16, -50)
-    exportBox:SetAutoFocus(false)
+    local exportBox = ns.CreateStyledEditBox(pf, 420, 26)
+    exportBox:SetPoint("TOPLEFT", 16, -52)
     exportBox:SetMaxLetters(0)
     exportBox:SetFontObject(ChatFontNormal)
-    exportBox:SetTextInsets(6, 6, 4, 4)
 
-    local btnCopy = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
-    btnCopy:SetSize(110, 24)
-    btnCopy:SetPoint("TOPLEFT", 16, -80)
-    btnCopy:SetText("Экспорт")
+    local btnCopy = ns.CreateStyledButton(pf, 110, 24, "Экспорт")
+    btnCopy:SetPoint("TOPLEFT", 16, -86)
     btnCopy:SetScript("OnClick", function()
         local code, err = ns.ExportProfile()
         if code then
@@ -941,26 +937,21 @@ local function CreateProfileFrame()
     end)
 
     local sep = pf:CreateTexture(nil, "ARTWORK")
-    sep:SetColorTexture(0.6, 0.55, 0.35, 0.4)
+    sep:SetColorTexture(0.62, 0.34, 0.30, 0.35)
     sep:SetSize(420, 1)
-    sep:SetPoint("TOPLEFT", 16, -114)
+    sep:SetPoint("TOPLEFT", 16, -118)
 
     local importLabel = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    importLabel:SetPoint("TOPLEFT", 16, -124)
+    importLabel:SetPoint("TOPLEFT", 16, -128)
     importLabel:SetText("Код друга (заменит ваш профиль):")
 
-    local importBox = CreateFrame("EditBox", nil, pf, "InputBoxTemplate")
-    importBox:SetSize(420, 24)
-    importBox:SetPoint("TOPLEFT", 16, -142)
-    importBox:SetAutoFocus(false)
+    local importBox = ns.CreateStyledEditBox(pf, 420, 26)
+    importBox:SetPoint("TOPLEFT", 16, -146)
     importBox:SetMaxLetters(0)
     importBox:SetFontObject(ChatFontNormal)
-    importBox:SetTextInsets(6, 6, 4, 4)
 
-    local btnImport = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
-    btnImport:SetSize(110, 24)
-    btnImport:SetPoint("TOPLEFT", 16, -172)
-    btnImport:SetText("Импорт")
+    local btnImport = ns.CreateStyledButton(pf, 110, 24, "Импорт")
+    btnImport:SetPoint("TOPLEFT", 16, -180)
     btnImport:SetScript("OnClick", function()
         local code = importBox:GetText():gsub("^%s+", ""):gsub("%s+$", "")
         local ok, result = ns.ImportProfile(code)
@@ -975,29 +966,24 @@ local function CreateProfileFrame()
     end)
 
     local sep2 = pf:CreateTexture(nil, "ARTWORK")
-    sep2:SetColorTexture(0.6, 0.55, 0.35, 0.4)
+    sep2:SetColorTexture(0.62, 0.34, 0.30, 0.35)
     sep2:SetSize(420, 1)
-    sep2:SetPoint("TOPLEFT", 16, -206)
+    sep2:SetPoint("TOPLEFT", 16, -212)
 
     local legacyLabel = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    legacyLabel:SetPoint("TOPLEFT", 16, -216)
+    legacyLabel:SetPoint("TOPLEFT", 16, -222)
     legacyLabel:SetJustifyH("LEFT")
     legacyLabel:SetWidth(430)
     legacyLabel:SetText("Импорт из CaniMaker 2000: откройте файл WTF\\Account\\<аккаунт>\\SavedVariables\\CaniMaker2000.lua (или старого аддона), скопируйте его содержимое и вставьте ниже. Перенесутся избранное, сохранённые канимации и переименования.")
     legacyLabel:SetTextColor(0.8, 0.72, 0.70)
 
-    local legacyBox = CreateFrame("EditBox", "CaniMasterLegacyImportBox", pf, "InputBoxTemplate")
-    legacyBox:SetSize(420, 24)
-    legacyBox:SetPoint("TOPLEFT", 16, -280)
-    legacyBox:SetAutoFocus(false)
+    local legacyBox = ns.CreateStyledEditBox(pf, 420, 26)
+    legacyBox:SetPoint("TOPLEFT", 16, -286)
     legacyBox:SetMaxLetters(0)
     legacyBox:SetFontObject(ChatFontNormal)
-    legacyBox:SetTextInsets(6, 6, 4, 4)
 
-    local btnLegacy = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
-    btnLegacy:SetSize(180, 24)
-    btnLegacy:SetPoint("TOPLEFT", 16, -308)
-    btnLegacy:SetText("Импорт из CaniMaker 2000")
+    local btnLegacy = ns.CreateStyledButton(pf, 180, 24, "Импорт из CaniMaker 2000")
+    btnLegacy:SetPoint("TOPLEFT", 16, -320)
     btnLegacy:SetScript("OnClick", function()
         local code = legacyBox:GetText()
         local ok, result = ns.ImportLegacySavedVars(code)
@@ -1010,10 +996,8 @@ local function CreateProfileFrame()
         end
     end)
 
-    local btnClose = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
-    btnClose:SetSize(90, 24)
+    local btnClose = ns.CreateStyledButton(pf, 90, 24, "Закрыть")
     btnClose:SetPoint("BOTTOMRIGHT", -16, 16)
-    btnClose:SetText("Закрыть")
     btnClose:SetScript("OnClick", function() pf:Hide() end)
 
     return pf
@@ -1040,18 +1024,14 @@ local function CreateScaleFrame()
         percent:SetText(math.floor(scale * 100 + 0.5) .. "%")
     end)
 
-    local btnReset = CreateFrame("Button", nil, sf, "UIPanelButtonTemplate")
-    btnReset:SetSize(80, 22)
+    local btnReset = ns.CreateStyledButton(sf, 80, 22, "100%")
     btnReset:SetPoint("BOTTOMLEFT", 20, 14)
-    btnReset:SetText("100%")
     btnReset:SetScript("OnClick", function()
         slider:SetValue(1)
     end)
 
-    local btnDone = CreateFrame("Button", nil, sf, "UIPanelButtonTemplate")
-    btnDone:SetSize(80, 22)
+    local btnDone = ns.CreateStyledButton(sf, 80, 22, "Готово")
     btnDone:SetPoint("BOTTOMRIGHT", -20, 14)
-    btnDone:SetText("Готово")
     btnDone:SetScript("OnClick", function() sf:Hide() end)
 
     sf:HookScript("OnShow", function()
@@ -1063,20 +1043,34 @@ local function CreateScaleFrame()
 end
 
 local function MakeIconButton(parent, size, texture, tooltipTitle, tooltipText, onClick)
-    local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    local btn = CreateFrame("Button", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     btn:SetSize(size, size)
+    btn:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+    })
+    btn:SetBackdropColor(0.10, 0.085, 0.09, 0.95)
+    btn:SetBackdropBorderColor(0.30, 0.22, 0.21, 0.9)
     local icon = btn:CreateTexture(nil, "ARTWORK")
-    icon:SetAllPoints()
+    icon:SetPoint("TOPLEFT", 3, -3)
+    icon:SetPoint("BOTTOMRIGHT", -3, 3)
     icon:SetTexture(texture)
-    btn:SetNormalTexture(icon)
+    btn.icon = icon
     btn:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(0.18, 0.13, 0.13, 0.95)
+        self:SetBackdropBorderColor(0.72, 0.42, 0.38, 1)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:ClearLines()
         GameTooltip:AddLine(tooltipTitle, 1, 0.84, 0.3)
         GameTooltip:AddLine(tooltipText, 1, 1, 1)
         GameTooltip:Show()
     end)
-    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    btn:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(0.10, 0.085, 0.09, 0.95)
+        self:SetBackdropBorderColor(0.30, 0.22, 0.21, 0.9)
+        GameTooltip:Hide()
+    end)
     btn:SetScript("OnClick", onClick)
     return btn
 end
@@ -1132,50 +1126,35 @@ local function CreateUI()
     accent:SetTexture("Interface\\Buttons\\WHITE8X8")
     accent:SetGradientAlpha("HORIZONTAL", 0.62, 0.34, 0.30, 0.95, 0.62, 0.34, 0.30, 0.05)
 
-    local close = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    close:SetSize(22, 22)
-    close:SetPoint("TOPRIGHT", -13, -13)
-    close:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1,
-    })
-    close:SetBackdropColor(0.14, 0.10, 0.11, 0.8)
-    close:SetBackdropBorderColor(RGBA(COLOR_TAB_BORDER, 0.9))
-    local closeX = close:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    closeX:SetPoint("CENTER", 0, 1)
-    closeX:SetText("x")
-    closeX:SetTextColor(unpack(COLOR_ACCENT_HI))
-    close:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(0.45, 0.16, 0.15, 0.7)
-        self:SetBackdropBorderColor(0.72, 0.34, 0.32, 1)
-        closeX:SetTextColor(1, 0.72, 0.70)
-    end)
-    close:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(0.14, 0.10, 0.11, 0.8)
-        self:SetBackdropBorderColor(RGBA(COLOR_TAB_BORDER, 0.9))
-        closeX:SetTextColor(unpack(COLOR_ACCENT_HI))
-    end)
-    close:SetScript("OnClick", function() f:Hide() end)
+    ns.CreateStyledCloseButton(f, function() f:Hide() end)
 
     local subLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     subLabel:SetPoint("TOPLEFT", 24, -122)
     subLabel:SetText("Подкатегории")
     subLabel:SetTextColor(0.75, 0.62, 0.60)
 
-    local search = CreateFrame("EditBox", "CaniMasterSearchBox", f, "SearchBoxTemplate")
-    search:SetSize(300, 24)
+    local search = ns.CreateStyledEditBox(f, 300, 24)
     search:SetPoint("TOPRIGHT", -30, -120)
-    search:SetAutoFocus(false)
-    search.Instructions:SetText("Поиск по названию или ID...")
+    search:SetMaxLetters(60)
+    local searchHint = search:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    searchHint:SetPoint("LEFT", 10, 0)
+    searchHint:SetText("Поиск по названию...")
+    searchHint:SetTextColor(0.52, 0.45, 0.45)
+    search:HookScript("OnEditFocusGained", function()
+        searchHint:Hide()
+    end)
+    search:HookScript("OnEditFocusLost", function()
+        searchHint:SetShown(search:GetText() == "")
+    end)
     local searchTimer
     search:SetScript("OnTextChanged", function(self)
-        SearchBoxTemplate_OnTextChanged(self)
+        local text = self:GetText()
+        searchHint:SetShown(text == "" and not self:HasFocus())
         if searchTimer then
             searchTimer:Cancel()
         end
         searchTimer = C_Timer.NewTimer(0.2, function()
-            searchPattern = ns.LowerRu(self:GetText())
+            searchPattern = ns.LowerRu(text)
             FilterData()
             ScrollToTop()
             UpdateStatus()
@@ -1254,48 +1233,70 @@ local function CreateUI()
     f.ScrollByRows = ScrollByRows
     f.ScrollToTop = ScrollToTop
 
-    CHECK_FAV = CreateFrame("CheckButton", "CaniMasterFavCheck", f, "UICheckButtonTemplate")
+    CHECK_FAV = ns.CreateStyledButton(f, 150, 24, "Только избранное")
     CHECK_FAV:SetPoint("BOTTOMLEFT", 24, 20)
-    CHECK_FAV:SetSize(24, 24)
-    _G["CaniMasterFavCheckText"]:SetText("Только избранное")
-    _G["CaniMasterFavCheckText"]:SetFontObject("GameFontNormalSmall")
-    CHECK_FAV:SetScript("OnClick", function(self)
-        favoritesOnly = self:GetChecked() and true or false
+    CHECK_FAV:SetBackdropColor(RGBA(COLOR_TAB, 0.95))
+    CHECK_FAV:SetBackdropBorderColor(RGBA(COLOR_TAB_BORDER, 0.9))
+    CHECK_FAV.dot = CHECK_FAV:CreateTexture(nil, "OVERLAY")
+    CHECK_FAV.dot:SetSize(8, 8)
+    CHECK_FAV.dot:SetPoint("LEFT", 10, 1)
+    CHECK_FAV.dot:SetTexture("Interface\\Buttons\\WHITE8X8")
+    CHECK_FAV.dot:SetVertexColor(unpack(COLOR_GOLD))
+    CHECK_FAV.dot:Hide()
+    CHECK_FAV.label:ClearAllPoints()
+    CHECK_FAV.label:SetPoint("LEFT", 24, 1)
+    CHECK_FAV.label:SetJustifyH("LEFT")
+    CHECK_FAV:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(0.18, 0.13, 0.13, 0.95)
+        self:SetBackdropBorderColor(0.72, 0.42, 0.38, 1)
+    end)
+    CHECK_FAV:SetScript("OnLeave", function()
+        UpdateFavVisual()
+    end)
+    CHECK_FAV:SetScript("OnClick", function()
+        favoritesOnly = not favoritesOnly
         FilterData()
         mainFrame.UpdateList()
         UpdateStatus()
+        UpdateFavVisual()
     end)
 
     local btnAdd = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_FoxKit",
         "Добавить канимацию", "Нашли новую? Добавьте её в библиотеку.", function() ADD_FRAME:Open() end)
-    btnAdd:SetPoint("BOTTOMRIGHT", -140, 20)
-
-    local btnScale = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Gear_01",
-        "Масштаб окна", "Уменьшить или увеличить окна аддона (60–150%).", function()
-            if SCALE_FRAME:IsShown() then SCALE_FRAME:Hide() else SCALE_FRAME:Show() end
-        end)
-    btnScale:SetPoint("RIGHT", btnAdd, "LEFT", -8, 0)
+    btnAdd:SetPoint("BOTTOMRIGHT", -110, 20)
 
     local btnProfile = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Book_07",
         "Профиль", "Экспорт и импорт ваших названий и канимаций.", function() PROFILE_FRAME:Show() end)
-    btnProfile:SetPoint("RIGHT", btnScale, "LEFT", -8, 0)
+    btnProfile:SetPoint("RIGHT", btnAdd, "LEFT", -8, 0)
 
     local btnInfo = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Note_01",
         "Что такое канимации?", "Гайд: как искать новые канимации.", function() INFO_FRAME:Show() end)
     btnInfo:SetPoint("RIGHT", btnProfile, "LEFT", -8, 0)
 
+    local btnScale = MakeIconButton(f, 28, "Interface\\Icons\\INV_Misc_Gear_01",
+        "Масштаб окна", "Уменьшить или увеличить окна аддона (60–150%).", function()
+            if SCALE_FRAME:IsShown() then SCALE_FRAME:Hide() else SCALE_FRAME:Show() end
+        end)
+    btnScale:SetPoint("RIGHT", btnInfo, "LEFT", -8, 0)
+
     local btnStop = MakeIconButton(f, 28, "Interface\\Icons\\Spell_ChargeNegative",
         "Остановить канимацию", "Отправить .cani t 0 — снять текущую анимацию.", function() ns.StopAnim() end)
-    btnStop:SetPoint("RIGHT", btnInfo, "LEFT", -8, 0)
+    btnStop:SetPoint("RIGHT", btnScale, "LEFT", -8, 0)
 
     local status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    status:SetPoint("BOTTOMLEFT", 200, 26)
-    status:SetPoint("BOTTOMRIGHT", -180, 26)
+    status:SetPoint("BOTTOMLEFT", 180, 26)
+    status:SetPoint("BOTTOMRIGHT", btnStop, "BOTTOMLEFT", -10, 26)
     status:SetJustifyH("LEFT")
     f.statusText = status
 
     mainFrame = f
     ns.RegisterScaledFrame(f)
+
+    ns.OnAnimPlayed = function()
+        if mainFrame and mainFrame.UpdateList then
+            mainFrame.UpdateList()
+        end
+    end
 
     EDIT_FRAME = CreateEditFrame()
     ADD_FRAME = CreateAddFrame()
@@ -1330,13 +1331,6 @@ local function CreateUI()
     side:SetPoint("BOTTOMLEFT", 14, 58)
     side:SetWidth(220)
     side:SetFrameLevel(1)
-
-    local footSep = f:CreateTexture(nil, "ARTWORK")
-    footSep:SetHeight(1)
-    footSep:SetPoint("BOTTOMLEFT", 14, 56)
-    footSep:SetPoint("BOTTOMRIGHT", -14, 56)
-    footSep:SetTexture("Interface\\Buttons\\WHITE8X8")
-    footSep:SetGradientAlpha("HORIZONTAL", 0.62, 0.34, 0.30, 0.0, 0.62, 0.34, 0.30, 0.55)
 
     RefreshList()
 end

@@ -55,10 +55,100 @@ function ns.ApplyRoundedBackdrop(f, bgAlpha)
         tile = false,
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         edgeSize = 26,
-        insets = { left = 8, right = 8, top = 8, bottom = 8 },
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
     })
     f:SetBackdropColor(0.05, 0.045, 0.05, bgAlpha or 0.97)
     f:SetBackdropBorderColor(0.68, 0.38, 0.34, 1)
+end
+
+local STYLE_BG = { 0.10, 0.085, 0.09 }
+local STYLE_BG_HOVER = { 0.18, 0.13, 0.13 }
+local STYLE_INPUT_BG = { 0.07, 0.06, 0.065 }
+local STYLE_BORDER = { 0.30, 0.22, 0.21 }
+local STYLE_BORDER_HI = { 0.72, 0.42, 0.38 }
+local STYLE_TEXT = { 0.93, 0.90, 0.89 }
+local STYLE_TEXT_HI = { 0.95, 0.72, 0.68 }
+
+function ns.CreateStyledButton(parent, width, height, text)
+    local btn = CreateFrame("Button", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    btn:SetSize(width, height)
+    btn:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
+    })
+    btn:SetBackdropColor(unpack(STYLE_BG))
+    btn:SetBackdropBorderColor(unpack(STYLE_BORDER))
+    local label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    label:SetPoint("CENTER", 0, 1)
+    label:SetText(text or "")
+    label:SetTextColor(unpack(STYLE_TEXT))
+    btn.label = label
+    btn:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(unpack(STYLE_BG_HOVER))
+        self:SetBackdropBorderColor(unpack(STYLE_BORDER_HI))
+        self.label:SetTextColor(unpack(STYLE_TEXT_HI))
+    end)
+    btn:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(unpack(STYLE_BG))
+        self:SetBackdropBorderColor(unpack(STYLE_BORDER))
+        self.label:SetTextColor(unpack(STYLE_TEXT))
+    end)
+    return btn
+end
+
+function ns.CreateStyledEditBox(parent, width, height)
+    local box = CreateFrame("EditBox", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    box:SetSize(width, height)
+    box:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
+    })
+    box:SetBackdropColor(unpack(STYLE_INPUT_BG))
+    box:SetBackdropBorderColor(unpack(STYLE_BORDER))
+    box:SetFontObject("GameFontNormal")
+    box:SetTextInsets(10, 10, 0, 0)
+    box:SetAutoFocus(false)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEditFocusGained", function(self)
+        self:SetBackdropBorderColor(unpack(STYLE_BORDER_HI))
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+        self:SetBackdropBorderColor(unpack(STYLE_BORDER))
+    end)
+    return box
+end
+
+function ns.CreateStyledCloseButton(parent, onClick)
+    local close = CreateFrame("Button", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", -10, -10)
+    close:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+    })
+    close:SetBackdropColor(0.14, 0.10, 0.11, 0.8)
+    close:SetBackdropBorderColor(unpack(STYLE_BORDER))
+    local x = close:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    x:SetPoint("CENTER", 0, 1)
+    x:SetText("x")
+    x:SetTextColor(unpack(STYLE_TEXT_HI))
+    close:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(0.45, 0.16, 0.15, 0.7)
+        self:SetBackdropBorderColor(0.72, 0.34, 0.32, 1)
+        x:SetTextColor(1, 0.72, 0.70)
+    end)
+    close:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(0.14, 0.10, 0.11, 0.8)
+        self:SetBackdropBorderColor(unpack(STYLE_BORDER))
+        x:SetTextColor(unpack(STYLE_TEXT_HI))
+    end)
+    close:SetScript("OnClick", onClick or function() parent:Hide() end)
+    return close
 end
 
 function ns.GetUIScale()
@@ -159,12 +249,14 @@ function ns.PlayAnim(id)
     SendChatMessage(".cani t " .. id, "WHISPER", nil, UnitName("player"))
     ns.currentId = id
     if ns.UpdateStatus then ns.UpdateStatus() end
+    if ns.OnAnimPlayed then ns.OnAnimPlayed() end
 end
 
 function ns.StopAnim()
     SendChatMessage(".cani t 0", "WHISPER", nil, UnitName("player"))
     ns.currentId = nil
     if ns.UpdateStatus then ns.UpdateStatus() end
+    if ns.OnAnimPlayed then ns.OnAnimPlayed() end
 end
 
 function ns.CopyAnimCommand(id)
