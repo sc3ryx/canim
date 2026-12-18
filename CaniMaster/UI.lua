@@ -130,19 +130,21 @@ local function BuildData()
         }
     end
     for id in pairs(ns.StandDB) do
-        local name = ns.ResolveStandName(id)
-        local st = ns.StandDB[id]
-        allData[#allData + 1] = {
-            id = id,
-            entry = nil,
-            name = name,
-            custom = false,
-            fit = true,
-            stand = true,
-            eng = st.eng,
-            sortKey = name:lower(),
-            searchKey = ns.LowerRuCached(name) .. " " .. id .. " " .. ns.LowerRuCached(st.eng),
-        }
+        if not (ns.StandSkip and ns.StandSkip[id]) then
+            local name = ns.ResolveStandName(id)
+            local st = ns.StandDB[id]
+            allData[#allData + 1] = {
+                id = id,
+                entry = nil,
+                name = name,
+                custom = false,
+                fit = true,
+                stand = true,
+                eng = st.eng,
+                sortKey = name:lower(),
+                searchKey = ns.LowerRuCached(name) .. " " .. id .. " " .. ns.LowerRuCached(st.eng),
+            }
+        end
     end
     table.sort(allData, function(a, b)
         if a.fit ~= b.fit then

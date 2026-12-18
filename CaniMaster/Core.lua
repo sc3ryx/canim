@@ -11,7 +11,7 @@ ns.currentId = nil
 local defaults = {
     minimapAngle = 210,
     uiScale = 1,
-    standCommand = ".mod standstate [%d]",
+    standCommand = ".mod standstate %d",
 }
 
 local loadedFrame = CreateFrame("Frame")
@@ -26,6 +26,9 @@ loadedFrame:SetScript("OnEvent", function(_, event, arg1)
             if CaniDB.settings[k] == nil then
                 CaniDB.settings[k] = v
             end
+        end
+        if CaniDB.settings.standCommand == ".mod standstate [%d]" then
+            CaniDB.settings.standCommand = defaults.standCommand
         end
         CaniDB.Favorites = CaniDB.Favorites or {}
         for id, v in pairs(CaniCharDB) do
@@ -268,7 +271,14 @@ end
 function ns.PlayStand(id)
     id = tonumber(id)
     if not id then return end
-    SendChatMessage(ns.StandCommand(id), "WHISPER", nil, UnitName("player"))
+    local cmd = ns.StandCommand(id)
+    local editBox = ChatFrame1EditBox
+    if editBox then
+        editBox:SetText(cmd)
+        ChatEdit_SendText(editBox)
+    else
+        SendChatMessage(cmd, "SAY", nil, nil)
+    end
     ns.currentStand = id
     if ns.UpdateStatus then ns.UpdateStatus() end
     if ns.OnAnimPlayed then ns.OnAnimPlayed() end
