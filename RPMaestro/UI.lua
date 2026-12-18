@@ -6,6 +6,7 @@ local selectedTrack = nil
 local searchPattern = ""
 local categoryButtons = {}
 local rowButtons = {}
+local rowPool = {}
 
 local CHECK_USE_TRP3, CHECK_MUTE, VOLUME_SLIDER
 
@@ -14,6 +15,25 @@ local COLOR_BG_ALT = { 0.09, 0.09, 0.12 }
 local COLOR_SELECTED = { 0.45, 0.34, 0.10 }
 local COLOR_GOLD = { 1, 0.82, 0.25 }
 local COLOR_TEXT = { 0.92, 0.92, 0.95 }
+
+local CATEGORY_COLORS = {
+    all = { 1, 0.82, 0.25 },
+    battle = { 0.90, 0.30, 0.25 },
+    dark = { 0.60, 0.40, 0.85 },
+    scary = { 0.30, 0.75, 0.30 },
+    epic = { 1.00, 0.60, 0.20 },
+    tavern = { 0.90, 0.70, 0.35 },
+    sad = { 0.40, 0.55, 0.90 },
+    nature = { 0.40, 0.80, 0.40 },
+    mystery = { 0.70, 0.45, 0.90 },
+    romance = { 0.95, 0.50, 0.65 },
+    city = { 0.55, 0.65, 0.80 },
+    party = { 1.00, 0.90, 0.40 },
+}
+
+local function CategoryColor(id)
+    return CATEGORY_COLORS[id] or COLOR_GOLD
+end
 
 local function MakeFlatButton(parent, width, height)
     local btn = CreateFrame("Button", nil, parent)
@@ -27,6 +47,13 @@ local function MakeFlatButton(parent, width, height)
     local hl = btn:GetHighlightTexture()
     hl:SetVertexColor(1, 0.85, 0.4)
     hl:SetAlpha(0.18)
+    btn.chip = btn:CreateTexture(nil, "ARTWORK")
+    btn.chip:SetSize(12, 12)
+    btn.chip:SetPoint("LEFT", 9, 0)
+    btn.chip:SetTexture("Interface\\Buttons\\WHITE8X8")
+    btn.label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    btn.label:SetPoint("LEFT", 28, 0)
+    btn.label:SetJustifyH("LEFT")
     return btn
 end
 
@@ -57,6 +84,25 @@ local function MarkNormalRow(btn, zebra)
     SetFlatState(btn, zebra and COLOR_BG or COLOR_BG_ALT, COLOR_TEXT)
 end
 
+local function AcquireRow(index)
+    local btn = rowPool[index]
+    if not btn then
+        btn = MakeFlatButton(mainFrame.trackContent, 540, 28)
+        btn:SetScript("OnClick", function(self)
+            selectedTrack = self.track
+            for _, b in ipairs(rowButtons) do
+                MarkNormalRow(b, b.zebra)
+            end
+            MarkSelectedRow(self)
+            if ns.UpdateStatus then ns.UpdateStatus() end
+        end)
+        rowPool[index] = btn
+    end
+    btn:Show()
+    btn:ClearAllPoints()
+    return btn
+end
+
 local function BuildTrackList()
     if not mainFrame then return end
     table.wipe(rowButtons)
@@ -67,48 +113,29 @@ local function BuildTrackList()
         for _, track in ipairs(cat.tracks) do
             if TrackAllowed(cat, track) then
                 index = index + 1
-                local btn = MakeFlatButton(content, 540, 28)
+                local btn = AcquireRow(index)
                 btn:SetPoint("TOPLEFT", 0, yOffset)
-                btn.icon = btn:CreateTexture(nil, "ARTWORK")
-                btn.icon:SetSize(16, 16)
-                btn.icon:SetPoint("LEFT", 8, 0)
-                btn.icon:SetTexture("Interface\\Icons\\INV_Misc_Drum_01")
-                btn.icon:SetTexCoord(0.12, 0.88, 0.12, 0.88)
-                btn.label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                btn.label:SetPoint("LEFT", 32, 0)
-                btn.label:SetJustifyH("LEFT")
-                btn.label:SetText(track.title)
-                MarkNormalRow(btn, index % 2 == 1)
-                btn:SetScript("OnClick", function()
-                    selectedTrack = track
-                    for _, b in ipairs(rowButtons) do
-                        MarkNormalRow(b, b.zebra)
-                    end
-                    MarkSelectedRow(btn)
-                    if ns.UpdateStatus then ns.UpdateStatus() end
-                end)
                 btn.track = track
                 btn.zebra = index % 2 == 1
+                btn.chip:SetVertexColor(unpack(CategoryColor(cat.id)))
+                btn.label:SetText(track.title)
                 if selectedTrack == track then
                     MarkSelectedRow(btn)
+                else
+                    MarkNormalRow(btn, btn.zebra)
                 end
                 tinsert(rowButtons, btn)
                 yOffset = yOffset - 30
             end
         end
     end
+    for i = index + 1, #rowPool do
+        rowPool[i]:Hide()
+    end
     content:SetHeight(math.max(1, -yOffset))
     if mainFrame.trackScroll then
         mainFrame.trackScroll:SetVerticalScroll(0)
     end
-end
-
-local function MarkSelectedCategory(btn)
-    SetFlatState(btn, COLOR_SELECTED, COLOR_GOLD)
-end
-
-local function MarkNormalCategory(btn)
-    SetFlatState(btn, COLOR_BG, COLOR_TEXT)
 end
 
 local function BuildCategoryList()
@@ -117,7 +144,7 @@ local function BuildCategoryList()
     end
     table.wipe(categoryButtons)
 
-    local defs = { { id = "all", name = "Все треки", icon = "Interface\\Icons\\INV_Misc_Drum_01" } }
+    local defs = { { id = "all", name = "Все треки" } }
     for _, cat in ipairs(ns.Categories) do
         tinsert(defs, cat)
     end
@@ -126,27 +153,20 @@ local function BuildCategoryList()
     for _, def in ipairs(defs) do
         local btn = MakeFlatButton(mainFrame, 190, 26)
         btn:SetPoint("TOPLEFT", 20, -76 - yOffset)
-        btn.icon = btn:CreateTexture(nil, "ARTWORK")
-        btn.icon:SetSize(16, 16)
-        btn.icon:SetPoint("LEFT", 8, 0)
-        btn.icon:SetTexture(def.icon or "Interface\\Icons\\INV_Misc_Drum_01")
-        btn.icon:SetTexCoord(0.12, 0.88, 0.12, 0.88)
-        btn.label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        btn.label:SetPoint("LEFT", 30, 0)
-        btn.label:SetJustifyH("LEFT")
+        btn.chip:SetVertexColor(unpack(CategoryColor(def.id)))
         btn.label:SetText(def.name)
         btn:SetScript("OnClick", function()
             selectedCategory = def.id
             for _, b in ipairs(categoryButtons) do
-                MarkNormalCategory(b)
+                SetFlatState(b, COLOR_BG, COLOR_TEXT)
             end
-            MarkSelectedCategory(btn)
+            SetFlatState(btn, COLOR_SELECTED, COLOR_GOLD)
             BuildTrackList()
         end)
         if def.id == selectedCategory then
-            MarkSelectedCategory(btn)
+            SetFlatState(btn, COLOR_SELECTED, COLOR_GOLD)
         else
-            MarkNormalCategory(btn)
+            SetFlatState(btn, COLOR_BG, COLOR_TEXT)
         end
         tinsert(categoryButtons, btn)
         yOffset = yOffset + 30
@@ -257,8 +277,8 @@ local function CreateUI()
     end)
 
     local scroll = CreateFrame("ScrollFrame", "RPMaestroScrollFrame", f, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 230, -76)
-    scroll:SetSize(566, 346)
+    scroll:SetPoint("TOPLEFT", 230, -96)
+    scroll:SetSize(566, 326)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(540, 1)
     scroll:SetScrollChild(content)

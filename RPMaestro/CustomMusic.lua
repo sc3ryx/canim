@@ -14,4 +14,4 @@
 -- Файлы раздавайте всем игрокам вместе с аддоном: музыку слышат только те,
 -- у кого есть этот же файл.
 
-RPMaestro.AddCategory("party", "Весёлая", "Interface\\Icons\\INV_Misc_Gift_03")
+RPMaestro.AddCategory("party", "Весёлая")

@@ -1,16 +1,16 @@
 local ns = RPMaestro
 
 local categories = {
-    { id = "battle",    name = "Битва",         icon = "Interface\\Icons\\Ability_Warrior_BattleShout" },
-    { id = "dark",      name = "Тёмная",        icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain" },
-    { id = "scary",     name = "Страшная",      icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01" },
-    { id = "epic",      name = "Эпичная",       icon = "Interface\\Icons\\INV_Sword_39" },
-    { id = "tavern",    name = "Таверна",       icon = "Interface\\Icons\\INV_Drink_04" },
-    { id = "sad",       name = "Грустная",      icon = "Interface\\Icons\\INV_Misc_Gift_01" },
-    { id = "nature",    name = "Природа",       icon = "Interface\\Icons\\Spell_Nature_HealingTouch" },
-    { id = "mystery",   name = "Таинственная",  icon = "Interface\\Icons\\Spell_Arcane_StarFire" },
-    { id = "romance",   name = "Романтика",     icon = "Interface\\Icons\\INV_Misc_Flower_02" },
-    { id = "city",      name = "Город",         icon = "Interface\\Icons\\INV_Misc_Map_01" },
+    { id = "battle",    name = "Битва" },
+    { id = "dark",      name = "Тёмная" },
+    { id = "scary",     name = "Страшная" },
+    { id = "epic",      name = "Эпичная" },
+    { id = "tavern",    name = "Таверна" },
+    { id = "sad",       name = "Грустная" },
+    { id = "nature",    name = "Природа" },
+    { id = "mystery",   name = "Таинственная" },
+    { id = "romance",   name = "Романтика" },
+    { id = "city",      name = "Город" },
 }
 
 ns.Categories = {}
