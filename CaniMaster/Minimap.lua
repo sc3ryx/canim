@@ -59,7 +59,7 @@ function ns.InitMinimap()
 
     local ring = button:CreateTexture(nil, "OVERLAY")
     ring:SetSize(54, 54)
-    ring:SetPoint("TOPLEFT")
+    ring:SetPoint("CENTER")
     ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")

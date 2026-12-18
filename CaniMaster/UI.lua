@@ -102,7 +102,7 @@ local function BuildData()
             name = name,
             custom = custom,
             fit = fit,
-            searchKey = ns.LowerRu(name) .. " " .. id,
+            searchKey = ns.LowerRuCached(name) .. " " .. id .. " " .. (entry and entry.note and ns.LowerRuCached(entry.note) or ""),
         }
     end
     table.sort(allData, function(a, b)
@@ -116,6 +116,9 @@ end
 local function MatchSubcat(item)
     if selectedSubcat == "all" then
         return true
+    end
+    if selectedSubcat == "favorites" then
+        return ns.IsFavorite(item.id)
     end
     if selectedSubcat == "mine" then
         return item.custom
@@ -303,7 +306,7 @@ local function CreateRowButtons(f, scroll)
         else
             btn:SetPoint("TOP", f.buttons[i - 1], "BOTTOM", 0, -1)
         end
-        btn:SetNormalTexture("Interface\\Tooltips\\UI-Tooltip-Background")
+        btn:SetNormalTexture("Interface\\Buttons\\WHITE8X8")
         btn:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
         btn:GetHighlightTexture():SetVertexColor(0.65, 0.7, 0.85)
         btn:GetHighlightTexture():SetAlpha(0.16)
@@ -472,7 +475,7 @@ local function BuildSubcatButtons(startY)
         btn:SetSize(200, 28)
         btn:SetPoint("TOPLEFT", 24, startY - yOffset)
         btn:EnableMouse(true)
-        btn:SetNormalTexture("Interface\\Tooltips\\UI-Tooltip-Background")
+        btn:SetNormalTexture("Interface\\Buttons\\WHITE8X8")
         btn:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
         btn:GetHighlightTexture():SetVertexColor(0.65, 0.7, 0.85)
         btn:GetHighlightTexture():SetAlpha(0.16)
@@ -858,11 +861,13 @@ local function CreateUI()
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetBackdrop({
-        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        tile = true, tileSize = 32, edgeSize = 32,
-        insets = { left = 11, right = 12, top = 12, bottom = 11 },
+        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
     })
+    f:SetBackdropColor(0.05, 0.055, 0.07, 0.97)
+    f:SetBackdropBorderColor(0.34, 0.32, 0.27, 0.9)
     tinsert(UISpecialFrames, "CaniMasterFrame")
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -873,7 +878,14 @@ local function CreateUI()
     local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     subtitle:SetPoint("TOP", 0, -34)
     subtitle:SetText("библиотека канимаций — .cani t <id>")
-    subtitle:SetTextColor(0.7, 0.7, 0.72)
+    subtitle:SetTextColor(0.62, 0.63, 0.66)
+
+    local accent = f:CreateTexture(nil, "ARTWORK")
+    accent:SetHeight(2)
+    accent:SetPoint("TOPLEFT", 16, -48)
+    accent:SetPoint("TOPRIGHT", -16, -48)
+    accent:SetTexture("Interface\\Buttons\\WHITE8X8")
+    accent:SetVertexColor(0.78, 0.62, 0.24, 0.75)
 
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, -2)
@@ -966,6 +978,28 @@ local function CreateUI()
     search:SetPoint("TOPRIGHT", -30, tabsBottom - 12)
     BuildSubcatButtons(tabsBottom - 28)
     scroll:SetPoint("TOPLEFT", 248, tabsBottom - 60)
+
+    local side = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    side:SetBackdrop({
+        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
+    })
+    side:SetBackdropColor(0.075, 0.08, 0.10, 0.85)
+    side:SetBackdropBorderColor(0.22, 0.22, 0.26, 0.8)
+    side:SetPoint("TOPLEFT", 14, tabsBottom - 4)
+    side:SetPoint("BOTTOMLEFT", 14, 58)
+    side:SetWidth(220)
+    side:SetFrameLevel(1)
+
+    local footSep = f:CreateTexture(nil, "ARTWORK")
+    footSep:SetHeight(1)
+    footSep:SetPoint("BOTTOMLEFT", 14, 56)
+    footSep:SetPoint("BOTTOMRIGHT", -14, 56)
+    footSep:SetTexture("Interface\\Buttons\\WHITE8X8")
+    footSep:SetVertexColor(0.22, 0.22, 0.26, 0.8)
+
     RefreshList()
 end
 

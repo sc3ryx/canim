@@ -65,7 +65,26 @@ local function LowerRu(s)
     return s
 end
 
+local lowerCache = {}
+local lowerCacheSize = 0
+
+local function LowerRuCached(s)
+    if not s then return "" end
+    local cached = lowerCache[s]
+    if cached == nil then
+        cached = LowerRu(s)
+        if lowerCacheSize > 40000 then
+            lowerCache = {}
+            lowerCacheSize = 0
+        end
+        lowerCache[s] = cached
+        lowerCacheSize = lowerCacheSize + 1
+    end
+    return cached
+end
+
 ns.LowerRu = LowerRu
+ns.LowerRuCached = LowerRuCached
 
 function ns.GetPlayerRaceKey()
     local _, raceFile = UnitRace("player")
