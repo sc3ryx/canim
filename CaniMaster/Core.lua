@@ -10,6 +10,7 @@ ns.currentId = nil
 
 local defaults = {
     minimapAngle = 210,
+    uiScale = 1,
 }
 
 local loadedFrame = CreateFrame("Frame")
@@ -53,11 +54,32 @@ function ns.ApplyRoundedBackdrop(f, bgAlpha)
         bgFile = "Interface\\Buttons\\WHITE8X8",
         tile = false,
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 16,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 },
+        edgeSize = 26,
+        insets = { left = 8, right = 8, top = 8, bottom = 8 },
     })
     f:SetBackdropColor(0.05, 0.045, 0.05, bgAlpha or 0.97)
     f:SetBackdropBorderColor(0.68, 0.38, 0.34, 1)
+end
+
+function ns.GetUIScale()
+    return ns.settings and ns.settings.uiScale or 1
+end
+
+function ns.SetUIScale(scale)
+    scale = math.max(0.6, math.min(1.5, tonumber(scale) or 1))
+    if ns.settings then
+        ns.settings.uiScale = scale
+    end
+    for _, f in ipairs(ns.ScaledFrames or {}) do
+        f:SetScale(scale)
+    end
+    return scale
+end
+
+function ns.RegisterScaledFrame(f)
+    ns.ScaledFrames = ns.ScaledFrames or {}
+    ns.ScaledFrames[#ns.ScaledFrames + 1] = f
+    f:SetScale(ns.GetUIScale())
 end
 
 local function LowerRu(s)
@@ -161,7 +183,15 @@ SlashCmdList.CANIMASTER = function(msg)
     local cmd, rest = msg:match("^(%S*)%s*(.-)$")
     cmd = LowerRu(cmd)
     if cmd == "help" or cmd == "помощь" then
-        ns.Print("Команды: /cani — открыть библиотеку, /cani <id> — проиграть анимацию. Чтобы снять анимацию, нажмите её же ещё раз.")
+        ns.Print("Команды: /cani — открыть библиотеку, /cani <id> — проиграть анимацию, /cani scale 0.8 — масштаб окна (0.6–1.5). Чтобы снять анимацию, нажмите её же ещё раз.")
+    elseif cmd == "scale" or cmd == "масштаб" then
+        local v = tonumber(rest)
+        if v then
+            v = ns.SetUIScale(v)
+            ns.Print(("Масштаб окна: %d%%"):format(math.floor(v * 100 + 0.5)))
+        else
+            ns.Print(("Масштаб: %d%%. Изменить: /cani scale 0.8 (0.6–1.5) или слайдер в окне «Профиль»."):format(math.floor(ns.GetUIScale() * 100 + 0.5)))
+        end
     elseif tonumber(cmd) then
         ns.PlayAnim(cmd)
     elseif ns.ToggleUI then
@@ -245,5 +275,261 @@ function ns.ImportProfile(code)
     CaniDB = CaniDB or {}
     CaniDB.AnimOverrides = overrides
     CaniUserButtonsDB = userButtons
+    if ns.InvalidateDataCache then ns.InvalidateDataCache() end
     return true, count
+end
+
+local function UnescapeSavedString(s)
+    return (s:gsub("\\(.)", function(c)
+        if c == "n" then return "\n" end
+        return c
+    end))
+end
+
+local function ParseSavedVars(text)
+    local pos = 1
+    local n = #text
+    local function skipSpace()
+        while pos <= n do
+            local c = text:sub(pos, pos)
+            if c == " " or c == "\t" or c == "\r" or c == "\n" then
+                pos = pos + 1
+            else
+                break
+            end
+        end
+    end
+
+    local parseValue
+
+    local function scanString()
+        local j = pos + 1
+        while j <= n do
+            local c = text:sub(j, j)
+            if c == "\\" then
+                j = j + 2
+            elseif c == '"' then
+                local raw = text:sub(pos + 1, j - 1)
+                pos = j + 1
+                return UnescapeSavedString(raw)
+            else
+                j = j + 1
+            end
+        end
+        error("незакрытая строка")
+    end
+
+    local function parseTable()
+        local t = {}
+        local seq = 0
+        pos = pos + 1
+        while true do
+            skipSpace()
+            if pos > n then error("незакрытая таблица") end
+            local c = text:sub(pos, pos)
+            if c == "}" then
+                pos = pos + 1
+                return t
+            end
+            if c == "[" then
+                pos = pos + 1
+                skipSpace()
+                local key
+                if text:sub(pos, pos) == '"' then
+                    key = scanString()
+                else
+                    local num = text:match("^%-?%d+%.?%d*", pos)
+                    if not num then error("неверный ключ") end
+                    key = tonumber(num)
+                    pos = pos + #num
+                end
+                skipSpace()
+                if text:sub(pos, pos) ~= "]" then error("ожидалась ]") end
+                pos = pos + 1
+                skipSpace()
+                if text:sub(pos, pos) ~= "=" then error("ожидался =") end
+                pos = pos + 1
+                skipSpace()
+                t[key] = parseValue()
+            elseif c == '"' then
+                seq = seq + 1
+                t[seq] = scanString()
+            elseif c == "{" or text:sub(pos, pos + 3) == "true" or text:sub(pos, pos + 4) == "false" or text:sub(pos, pos + 2) == "nil" then
+                seq = seq + 1
+                t[seq] = parseValue()
+            else
+                local num = text:match("^%-?%d+%.?%d*", pos)
+                if not num then error("неверный ключ") end
+                local after = pos + #num
+                local probe = after
+                while text:match("^%s", probe) do probe = probe + 1 end
+                if text:sub(probe, probe) == "=" then
+                    local key = tonumber(num)
+                    pos = probe + 1
+                    skipSpace()
+                    t[key] = parseValue()
+                else
+                    seq = seq + 1
+                    pos = after
+                    t[seq] = tonumber(num)
+                end
+            end
+            skipSpace()
+            local sep = text:sub(pos, pos)
+            if sep == "," or sep == ";" then
+                pos = pos + 1
+            end
+        end
+    end
+
+    parseValue = function()
+        skipSpace()
+        local c = text:sub(pos, pos)
+        if c == "{" then
+            return parseTable()
+        elseif c == '"' then
+            return scanString()
+        elseif text:sub(pos, pos + 3) == "true" then
+            pos = pos + 4
+            return true
+        elseif text:sub(pos, pos + 4) == "false" then
+            pos = pos + 5
+            return false
+        elseif text:sub(pos, pos + 2) == "nil" then
+            pos = pos + 3
+            return nil
+        else
+            local num = text:match("^%-?%d+%.?%d*[eE]?%-?%d*", pos)
+            if not num then error("неизвестное значение") end
+            pos = pos + #num
+            return tonumber(num)
+        end
+    end
+
+    local top = {}
+    while true do
+        skipSpace()
+        if pos > n then break end
+        local name = text:match("^([%a_][%w_]*)%s*=", pos)
+        if not name then
+            local c = text:sub(pos, pos)
+            if c == "," or c == ";" then
+                pos = pos + 1
+            else
+                error("ожидалось имя переменной")
+            end
+        else
+            pos = pos + #name
+            while text:match("^%s", pos) do pos = pos + 1 end
+            if text:sub(pos, pos) ~= "=" then error("ожидался =") end
+            pos = pos + 1
+            skipSpace()
+            top[name] = parseValue()
+        end
+    end
+    return top
+end
+
+function ns.ImportLegacySavedVars(code)
+    if type(code) ~= "string" or code:match("%S") == nil then
+        return false, "Вставьте содержимое файла CaniMaker2000.lua."
+    end
+    local ok, data = pcall(ParseSavedVars, code)
+    if not ok or type(data) ~= "table" then
+        return false, "Не удалось разобрать данные: это не файл сохранённых переменных."
+    end
+
+    CaniDB = CaniDB or {}
+    CaniDB.Favorites = CaniDB.Favorites or {}
+    CaniDB.AnimOverrides = CaniDB.AnimOverrides or {}
+    CaniUserButtonsDB = CaniUserButtonsDB or {}
+
+    local favCount, btnCount, ovCount = 0, 0, 0
+
+    local function absorbFavorites(t)
+        if type(t) ~= "table" then return end
+        for k, v in pairs(t) do
+            if type(k) == "number" then
+                if v == true then
+                    CaniDB.Favorites[k] = true
+                    favCount = favCount + 1
+                elseif tonumber(v) then
+                    CaniDB.Favorites[tonumber(v)] = true
+                    favCount = favCount + 1
+                end
+            elseif type(k) == "string" and tonumber(k) and v == true then
+                CaniDB.Favorites[tonumber(k)] = true
+                favCount = favCount + 1
+            end
+        end
+    end
+
+    local function absorbButtons(t)
+        if type(t) ~= "table" then return end
+        for id, entry in pairs(t) do
+            id = tonumber(id)
+            if id and type(entry) == "table" then
+                local merged = CaniUserButtonsDB[id] or {}
+                for race, text in pairs(entry) do
+                    if type(text) == "string" or race == "__cat" then
+                        if merged[race] == nil or race == "__cat" or merged[race] == "" then
+                            merged[race] = text
+                            btnCount = btnCount + 1
+                        end
+                    end
+                end
+                CaniUserButtonsDB[id] = merged
+            elseif id and type(entry) == "string" and entry ~= "" then
+                if CaniUserButtonsDB[id] == nil then
+                    CaniUserButtonsDB[id] = { default = entry }
+                    btnCount = btnCount + 1
+                end
+            end
+        end
+    end
+
+    local function absorbOverrides(t)
+        if type(t) ~= "table" then return end
+        for id, races in pairs(t) do
+            id = tonumber(id)
+            if id and type(races) == "table" then
+                CaniDB.AnimOverrides[id] = CaniDB.AnimOverrides[id] or {}
+                for race, text in pairs(races) do
+                    if type(text) == "string" and text ~= "" then
+                        if (CaniDB.AnimOverrides[id][race] or "") == "" then
+                            CaniDB.AnimOverrides[id][race] = text
+                            ovCount = ovCount + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    for varName, value in pairs(data) do
+        if type(value) == "table" then
+            local lower = varName:lower()
+            if varName == "CaniCharDB" then
+                absorbFavorites(value)
+            elseif varName == "CaniUserButtonsDB" then
+                absorbButtons(value)
+            elseif varName == "CaniDB" then
+                if type(value.Favorites) == "table" then
+                    absorbFavorites(value.Favorites)
+                end
+                if type(value.AnimOverrides) == "table" then
+                    absorbOverrides(value.AnimOverrides)
+                end
+                absorbFavorites(value)
+            elseif lower:find("fav") then
+                absorbFavorites(value)
+            end
+        end
+    end
+
+    if favCount + btnCount + ovCount == 0 then
+        return false, "В данных не найдено избранного, канимаций или переименований."
+    end
+    if ns.InvalidateDataCache then ns.InvalidateDataCache() end
+    return true, ("избранное: %d, канимации: %d, переименования: %d"):format(favCount, btnCount, ovCount)
 end

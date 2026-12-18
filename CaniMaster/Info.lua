@@ -60,19 +60,19 @@ function ns.CreateInfoFrame()
     ns.ApplyRoundedBackdrop(inf, 0.97)
 
     local title = inf:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", 0, -10)
+    title:SetPoint("TOP", 0, -14)
     title:SetText("Что такое канимации?")
     title:SetTextColor(0.95, 0.72, 0.68)
 
     local accent = inf:CreateTexture(nil, "ARTWORK")
     accent:SetHeight(2)
-    accent:SetPoint("TOPLEFT", 12, -30)
-    accent:SetPoint("TOPRIGHT", -12, -30)
+    accent:SetPoint("TOPLEFT", 12, -32)
+    accent:SetPoint("TOPRIGHT", -12, -32)
     accent:SetTexture("Interface\\Buttons\\WHITE8X8")
     accent:SetVertexColor(0.62, 0.34, 0.30, 0.75)
 
     local close = CreateFrame("Button", nil, inf, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 0, -2)
+    close:SetPoint("TOPRIGHT", -8, -8)
 
     local scroll = CreateFrame("ScrollFrame", "CaniMasterInfoScroll", inf, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 16, -40)
@@ -90,6 +90,8 @@ function ns.CreateInfoFrame()
 
     child:SetHeight(text:GetStringHeight() + 12)
     scroll:SetScrollChild(child)
+
+    ns.RegisterScaledFrame(inf)
 
     return inf
 end
