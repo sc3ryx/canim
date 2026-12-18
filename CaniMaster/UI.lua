@@ -325,7 +325,7 @@ local function CreateRowButtons(f, scroll)
 
         btn.favMark = btn:CreateTexture(nil, "OVERLAY")
         btn.favMark:SetSize(10, 10)
-        btn.favMark:SetPoint("RIGHT", -74, 0)
+        btn.favMark:SetPoint("RIGHT", -64, 0)
         btn.favMark:SetTexture("Interface\\Buttons\\WHITE8X8")
         btn.favMark:SetVertexColor(1, 0.84, 0.3)
         btn.favMark:Hide()
@@ -388,6 +388,26 @@ local function UpdateThumb()
     scrollThumb:SetPoint("TOP", scrollTrack, "TOP", 0, -math.floor(ratio * maxTravel + 0.5))
 end
 
+local function FitLabel(label, text, maxWidth)
+    label:SetText(text)
+    if label:GetStringWidth() <= maxWidth then return end
+    local count = 0
+    for _ in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        count = count + 1
+    end
+    local lo, hi = 0, count
+    while lo < hi do
+        local mid = math.floor((lo + hi + 1) / 2)
+        label:SetText(ns.TruncateUtf8(text, mid))
+        if label:GetStringWidth() <= maxWidth then
+            lo = mid
+        else
+            hi = mid - 1
+        end
+    end
+    label:SetText(ns.TruncateUtf8(text, lo))
+end
+
 local function UpdateList()
     if not mainFrame then return end
     scrollOffset = math.max(0, math.min(MaxOffset(), scrollOffset))
@@ -411,7 +431,7 @@ local function UpdateList()
             end
             btn.chip:SetVertexColor(GetSubcatColor(catId))
             btn.favMark:SetShown(ns.IsFavorite(item.id))
-            btn.label:SetText(ns.TruncateUtf8(item.name, 38))
+            FitLabel(btn.label, item.name, btn:GetWidth() - 26 - 84)
             btn.idLabel:SetText(item.id)
             MarkNormalRow(btn)
             btn:Show()
