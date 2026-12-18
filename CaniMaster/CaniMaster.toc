@@ -5,6 +5,7 @@
 ## Author: sc3ryx
 ## X-Credits: Original CaniMaker 2000 by rersi228, segments unlocked by Eringar
 ## Version: 2.0.0
+## IconTexture: Interface\\Icons\\inv_babymurloc3_red
 ## X-Category: Roleplay
 ## SavedVariables: CaniDB, CaniUserButtonsDB
 ## SavedVariablesPerCharacter: CaniCharDB

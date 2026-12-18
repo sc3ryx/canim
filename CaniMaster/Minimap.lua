@@ -110,7 +110,7 @@ function ns.InitMinimap()
 
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetSize(17, 17)
-    icon:SetTexture("Interface\\Icons\\Spell_Shadow_SummonSuccubus")
+    icon:SetTexture("Interface\\Icons\\inv_babymurloc3_red")
     icon:SetPoint("TOPLEFT", 7, -6)
     button.icon = icon
 
